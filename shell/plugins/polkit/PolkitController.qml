@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Ui
 import "PolkitModel.js" as PolkitModel
 import "../../Commons/FacePlayback.js" as Playback
 
@@ -65,6 +66,28 @@ Item {
   property bool responseRequired: false
   property bool responseVisible: false
   property bool failed: false
+  // The Cancel pill stays hidden until the pointer actually moves, and a new
+  // prompt starts hidden again.
+  property bool cancelRevealed: false
+
+  PointerMoveGate {
+    id: pointerGate
+    threshold: 8
+  }
+
+  function hideCancel() {
+    root.cancelRevealed = false
+    pointerGate.reset()
+  }
+
+  function revealCancel() {
+    if (!root.previewing) root.cancelRevealed = true
+  }
+
+  function notePointer(item, point) {
+    if (root.cancelRevealed || root.previewing || !item || !point) return
+    if (pointerGate.moved(item, point)) root.cancelRevealed = true
+  }
 
   // ---- The lane and its effects ---------------------------------------------
   property var lane: PolkitModel.faceLaneInitial()
@@ -333,6 +356,7 @@ Item {
     responseVisible = false
     failed = false
     if (root.realCard) root.realCard.clearField()
+    root.hideCancel()
   }
 
   function syncFromFlow() {
@@ -380,6 +404,7 @@ Item {
 
   function beginRealFlow(flow) {
     if (root.previewing) root.stopPreview()
+    root.hideCancel()
     // Polkit's own request takes the card; a drive being asked for waits first in line.
     if (root.driveDevice !== "") {
       root.driveQueue = [{ device: root.driveDevice, label: root.driveLabel }].concat(root.driveQueue)
@@ -476,6 +501,7 @@ Item {
       if (root.lane.phase !== "open" || root.lane.pending !== "" || root.lane.outcome !== "") return
       if (root.realCard.fieldEmpty) return
       var driveAnswer = root.realCard.takeAnswer()
+      root.hideCancel()
       root.dispatch({ type: "submitTyped" })
       root.errorFlash = false
       driveUnlock.secret = driveAnswer
@@ -511,11 +537,13 @@ Item {
       if (!PolkitModel.faceLaneAcceptsEmpty(root.lane)) return
       // The scan starts with this answer, so the card shows it from this
       // frame, before PAM has read the answer.
+      root.hideCancel()
       root.dispatch({ type: "submitEmpty" })
       root.errorFlash = false
       flow.submit("")
     } else {
       var answer = root.realCard.takeAnswer()
+      root.hideCancel()
       root.dispatch({ type: "submitTyped" })
       root.errorFlash = false
       flow.submit(answer)
@@ -525,6 +553,7 @@ Item {
 
   function cancelRequest() {
     if (root.previewing) return
+    root.hideCancel()
     if (root.driveDevice !== "") {
       root.driveDevice = ""
       root.driveLabel = ""
