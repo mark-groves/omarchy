@@ -39,6 +39,7 @@ Item {
   property bool displaysBlank: false
   property string passwordText: ""
   property bool syncingPasswordText: false
+  property bool viewReady: false
 
   readonly property string placeholderText: Commons.I18n.t("lock.enterPassword")
   readonly property int fieldWidth: 381
@@ -161,6 +162,16 @@ Item {
   onLockPresentEpochChanged: {
     if (root.Window.window) root.Window.window.update()
   }
+  // Shake on a wrong password, not on initial construction or reset to 0.
+  onFailedAttemptsChanged: {
+    if (!viewReady) return
+    if (failedAttempts > 0 && !Style.reduceMotion) {
+      shakeAnimation.restart()
+    } else {
+      shakeAnimation.stop()
+      shakeTransform.x = 0
+    }
+  }
   onInputEnabledChanged: {
     if (inputEnabled) Qt.callLater(forcePasswordFocus)
   }
@@ -170,6 +181,7 @@ Item {
   // when the keyboard returns, so typing went nowhere until the field was clicked.
   Window.onActiveFocusItemChanged: Qt.callLater(restorePasswordFocus)
   Component.onCompleted: {
+    viewReady = true
     syncPasswordText()
     if (inputEnabled) Qt.callLater(forcePasswordFocus)
   }
@@ -430,6 +442,21 @@ Item {
       borderSpec: root.inputBorderSpec
       radius: Style.cornerRadius
       clip: true
+
+      transform: Translate {
+        id: shakeTransform
+
+        // A head shaking no: four swings that die down, 250ms in all.
+        SequentialAnimation on x {
+          id: shakeAnimation
+          running: false
+          NumberAnimation { to: -14; duration: Style.duration(45); easing.type: Easing.OutQuad }
+          NumberAnimation { to: 12; duration: Style.duration(65); easing.type: Easing.InOutSine }
+          NumberAnimation { to: -8; duration: Style.duration(55); easing.type: Easing.InOutSine }
+          NumberAnimation { to: 4; duration: Style.duration(45); easing.type: Easing.InOutSine }
+          NumberAnimation { to: 0; duration: Style.duration(40); easing.type: Easing.OutQuad }
+        }
+      }
 
       TextInput {
         id: passwordInput
