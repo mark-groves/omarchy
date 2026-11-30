@@ -320,11 +320,9 @@ for selection in "${!expected_agents[@]}"; do
   fi
   [[ $(omarchy-default-agent) == $expected ]] || fail "default agent canonicalizes $selection"
 
-  if [[ $expected == "claude" ]]; then
-    grep -qx claude-extension "$stub_log" || fail "Claude selection installs the browser extension"
-  else
-    [[ ! -s $stub_log ]] || fail "other agents do not install the Claude extension"
-  fi
+  # The extension comes with signing in to a Claude subscription, not with
+  # choosing a default.
+  ! grep -qx claude-extension "$stub_log" || fail "selecting $selection does not install the Claude extension"
 
   mapfile -d '' -t agent_open_args <"$agent_open_log"
   [[ ${#agent_open_args[@]} == 1 && ${agent_open_args[0]} == "omarchy-agent" ]] ||
@@ -367,14 +365,6 @@ OMARCHY_TEST_CURSOR_INSTALLED=false omarchy-default-agent --select cursor
 [[ ! -s $install_log ]] || fail "--select does not install Cursor as a package"
 pass "--select installs a missing Cursor from the official tarball"
 
-OMARCHY_TEST_AGENT_INSTALLED=true omarchy-default-agent pi
-: >"$agent_open_log"
-OMARCHY_TEST_AGENT_INSTALLED=true OMARCHY_TEST_EXTENSION_FAIL=true omarchy-default-agent claude >"$test_tmp/extension-failure" 2>&1
-[[ $(omarchy-default-agent) == "claude" ]] || fail "extension installation failure still selects Claude"
-mapfile -d '' -t agent_open_args <"$agent_open_log"
-[[ ${agent_open_args[*]} == "omarchy-agent" ]] || fail "extension installation failure still launches Claude"
-[[ ! -s $test_tmp/extension-failure ]] || fail "extension installation failure is silent"
-pass "extension installation failure silently continues selecting and launching Claude"
 OMARCHY_TEST_AGENT_INSTALLED=true omarchy-default-agent pi
 : >"$notification_history"
 : >"$agent_open_log"
