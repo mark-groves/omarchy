@@ -27,6 +27,7 @@ steps=(
   omarchy-restart-shell
   omarchy-hook
   omarchy-update-aur-pkgs
+  omarchy-restart-browser
   omarchy-update-mise
   omarchy-update-grok-bot
   omarchy-update-cursor
@@ -103,6 +104,7 @@ expected_steps() {
     omarchy-hook \
     omarchy-update-mise \
     omarchy-update-aur-pkgs \
+    omarchy-restart-browser \
     omarchy-update-grok-bot \
     omarchy-update-cursor \
     omarchy-update-boot \

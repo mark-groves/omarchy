@@ -1459,6 +1459,9 @@
   "update.channel.dev": {
     "label": "Dev"
   },
+  "update.process.browser": {
+    "label": "Browser"
+  },
   "update.process.hyprsunset": {
     "label": "Hyprsunset"
   },
