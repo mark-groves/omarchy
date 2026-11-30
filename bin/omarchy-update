@@ -142,7 +142,8 @@ if [[ ${1:-} == "-y" ]] || omarchy-update-confirm; then
   omarchy-update-aur-pkgs
 
   # A hidden browser would otherwise run the version it started with until logout.
-  omarchy-restart-browser --quiet
+  # Optional too: a browser slow to close must not skip boot verification.
+  omarchy-restart-browser --quiet || true
 
   # Official Grok Bot and Cursor product updates follow AUR and share this
   # authorization. The boot check stays the last sudo-capable step.
