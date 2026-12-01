@@ -183,9 +183,12 @@ Panel {
     } else if (addStage === "") {
       for (var p = 0; p < shownProviders.length; p++) {
         // Every line is a stop, so Ctrl+Up/Down can move it: its terminal
-        // button when it has a harness of its own, else its mark. One that
-        // doesn't hold the star offers it, and a lapsed sign-in follows.
+        // button when it has a harness of its own, else its mark. A removable
+        // line offers its delete button first (when makes aren't open), one
+        // that doesn't hold the star offers it, and a lapsed sign-in follows.
         var line = []
+        if (removable(shownProviders[p]) && makesOpenIndex !== p)
+          line.push({ kind: "providerRemove", index: p })
         if (defaultIdFor(shownProviders[p]) !== "" && !starred(shownProviders[p], shownProviders[p].account || null))
           line.push({ kind: "providerStar", index: p })
         var stop = lineStop(p)
@@ -254,7 +257,7 @@ Panel {
     if (keyRows.length === 0) return
     if (!cursorActive) {
       keyRow = clamp(keyRow, 0, keyRows.length - 1)
-      keyColumn = 0
+      keyColumn = clamp(keyColumn, 0, keyRows[keyRow].length - 1)
       cursorActive = true
       return
     }
@@ -282,7 +285,7 @@ Panel {
   // The agent a cursor stop belongs to, or -1.
   function lineOf(target) {
     if (!target) return -1
-    if (["provider", "providerSignin", "providerLaunch", "providerStar", "makeToggle", "providerDesktop",
+    if (["provider", "providerSignin", "providerLaunch", "providerStar", "providerRemove", "makeToggle", "providerDesktop",
          "localUpdate", "localShare", "localToggle", "localLogs"].indexOf(target.kind) >= 0 || target.kind.indexOf("make:") === 0) return target.index
     return -1
   }
@@ -1372,6 +1375,7 @@ Panel {
     else if (target.kind === "reopenSignIn") reopenSignIn()
     else if (target.kind === "providerLaunch") runLine(shownProviders[target.index])
     else if (target.kind === "providerStar") makeDefault(shownProviders[target.index], shownProviders[target.index].account || null)
+    else if (target.kind === "providerRemove") deleteSelected()
     else if (target.kind === "makeToggle") openMakes(target.index)
     else if (target.kind === "providerDesktop") launchDesktop(shownProviders[target.index])
     else if (target.kind.indexOf("make:") === 0) runLine(shownProviders[target.index], target.kind.slice(5))
@@ -3660,7 +3664,7 @@ Panel {
           onClicked: root.makeDefault(section.provider, section.account)
         }
 
-        // Mouse-only: opens the same confirmation as Delete / x.
+        // Opens the same confirmation as Delete / x.
         PanelActionButton {
           id: sectionRemove
           outlined: true
@@ -3672,6 +3676,8 @@ Panel {
             : Commons.I18n.t("common.delete")
           foreground: root.foreground
           fontFamily: root.fontFamily
+          hasCursor: root.hasKey("providerRemove", section.providerIndex)
+          onHovered: function(isHovered) { if (isHovered) root.hoverAt("providerRemove", section.providerIndex) }
           onClicked: root.deleteTarget = section.provider
         }
       }
