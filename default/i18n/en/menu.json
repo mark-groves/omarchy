@@ -976,7 +976,7 @@
     "label": "Steam"
   },
   "install.gaming.epic": {
-    "label": "Epic Games Launcher"
+    "label": "Epic Games"
   },
   "install.gaming.retroarch": {
     "label": "RetroArch"
@@ -1316,7 +1316,7 @@
     "label": "Steam"
   },
   "remove.gaming.epic": {
-    "label": "Epic Games Launcher"
+    "label": "Epic Games"
   },
   "remove.gaming.retroarch": {
     "label": "RetroArch"
