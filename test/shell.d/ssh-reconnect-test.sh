@@ -77,6 +77,7 @@ cat >"$fake_dir/ssh" <<EOF
 [[ \$1 == "-G" ]] && { echo "remotecommand none"; exit 0; }
 n=\$(( \$(cat "$fake_dir/count" 2>/dev/null || echo 0) + 1 ))
 echo "\$n" >"$fake_dir/count"
+echo "\$\$" >"$fake_dir/pid"
 read -r duration code <<<"\$(sed -n "\${n}p" "$fake_dir/plan")"
 sleep "\$duration"
 exit "\$code"
@@ -142,9 +143,12 @@ EOF
 
 # Ctrl-C must stop the loop, not just the in-flight attempt. Only a real
 # interactive shell reproduces the job-control process groups this depends on,
-# so type the command, wait until the first retry attempt starts, then send ^C
-# and read the exit status. With the loop killed, attempts stay low; a surviving
-# loop would drain the whole plan before reporting a different status.
+# so type the command, wait until the first retry attempt owns the terminal,
+# then send ^C and read the exit status. The attempt records its pid before
+# bash has made that process the foreground group, and a Ctrl-C in that gap
+# is ignored by the shell that is still foreground. With the loop killed,
+# attempts stay low; a surviving loop would drain the whole plan before
+# reporting a different status.
 cat >"$fake_dir/rcfile" <<EOF
 PATH="$fake_dir:\$PATH"
 source <(sed 's/< 30/< 2/' "$fns")
@@ -158,10 +162,21 @@ printf '%s\n' "$plan" >"$fake_dir/plan"
 rm -f "$fake_dir/count"
 out_ctrlc=$({
   printf 'ssh host\n'
+  foreground=""
   for _ in {1..100}; do
-    (( $(cat "$fake_dir/count" 2>/dev/null || echo 0) >= 2 )) && break
+    n=$(cat "$fake_dir/count" 2>/dev/null || echo 0)
+    pid=$(cat "$fake_dir/pid" 2>/dev/null || true)
+    if (( n >= 2 )) && [[ -n $pid ]]; then
+      pgid=$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)
+      tpgid=$(ps -o tpgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)
+      if [[ -n $pgid && $pgid == "$tpgid" ]]; then
+        foreground=1
+        break
+      fi
+    fi
     command sleep 0.05
   done
+  [[ -n $foreground ]] || fail "retry ssh is the foreground before Ctrl-C" "count=$(cat "$fake_dir/count" 2>/dev/null || echo 0)"
   printf '\003'
   command sleep 0.3
   printf 'echo DONE rc=$?\n'

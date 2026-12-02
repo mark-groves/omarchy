@@ -6,7 +6,7 @@ import "PolkitModel.js" as PolkitModel
 import "../../Commons/FaceTheme.js" as FaceTheme
 
 // The polkit card as pixels: scrim, card, face area, captions, the password
-// field and the justification pill. It reads everything from a
+// field, the justification pill and the cancel pill. It reads everything from a
 // PolkitController and hands keys and the face card's callbacks back to it.
 // The agent draws the real request with one of these and the display-only
 // preview with another; only the one the controller is showing gets its lane.
@@ -319,10 +319,21 @@ Item {
     opacity: 0
   }
 
+  HoverHandler {
+    enabled: root.interactive && root.current
+    onPointChanged: {
+      if (hovered && root.controller) root.controller.notePointer(root, point.position)
+    }
+  }
+
   MouseArea {
     anchors.fill: parent
     enabled: root.interactive
-    onClicked: if (root.current) root.controller.refocus()
+    onClicked: {
+      if (!root.current) return
+      root.controller.revealCancel()
+      root.controller.refocus()
+    }
   }
 
   Item {
@@ -567,6 +578,7 @@ Item {
             anchors.fill: parent
             verticalAlignment: TextInput.AlignVCenter
             activeFocusOnPress: root.interactive
+            selectByMouse: root.interactive
             clip: true
             selectionColor: Util.alpha(root.accent, 0.45)
             selectedTextColor: root.foreground
@@ -578,6 +590,7 @@ Item {
             cursorVisible: activeFocus && !root.submitted && !root.errorFlash
             readOnly: !root.interactive || root.submitted || root.errorFlash
             enabled: root.interactive && root.current && root.controller.dialogVisible
+            onTextEdited: if (root.controller) root.controller.hideCancel()
             // Enter is taken here rather than through onAccepted, which does
             // not say whether the key was an autorepeat.
             Keys.onPressed: function(event) {
@@ -589,6 +602,11 @@ Item {
                 root.controller.submitResponse(event.isAutoRepeat)
                 event.accepted = true
               }
+            }
+
+            HoverHandler {
+              enabled: !passwordInput.readOnly
+              cursorShape: Qt.IBeamCursor
             }
           }
 
@@ -627,40 +645,94 @@ Item {
             visible: passwordInput.visible && passwordInput.activeFocus && passwordInput.text.length === 0 && !root.submitted && !root.errorFlash
           }
 
-          MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton
-            enabled: passwordInput.visible && root.interactive
-            onClicked: passwordInput.forceActiveFocus()
-          }
         }
+      }
+    }
+
+    Rectangle {
+      id: cancelPill
+      property real shown: root.interactive && root.current && root.controller.cancelRevealed ? 1 : 0
+      Behavior on shown {
+        id: cancelShowing
+        enabled: root.shown
+        NumberAnimation {
+          duration: Style.duration(cancelShowing.targetValue > 0 ? 180 : 120)
+          easing.type: Easing.Bezier
+          easing.bezierCurve: Style.easeOut
+        }
+      }
+      visible: shown > 0
+      opacity: shown
+      width: Math.ceil(cancelText.implicitWidth) + Style.space(24)
+      height: Math.max(Style.space(28), Math.ceil(cancelText.implicitHeight) + Style.space(10))
+      anchors.horizontalCenter: card.horizontalCenter
+      anchors.top: card.bottom
+      anchors.topMargin: Style.space(10)
+      radius: root.cornerRadius
+      color: cancelMouse.containsMouse ? Qt.tint(root.background, Style.hoverFillFor(root.foreground, root.accent)) : root.background
+      transform: Translate { y: -Style.space(4) * (1 - cancelPill.shown) }
+
+      Behavior on color { ColorAnimation { duration: Style.duration(120); easing.type: Easing.InOutQuad } }
+
+      Text {
+        id: cancelText
+        textFormat: Text.PlainText
+        anchors.centerIn: parent
+        text: I18n.t("common.cancel")
+        color: root.foreground
+        opacity: cancelMouse.containsMouse ? 1.0 : 0.72
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
+        Behavior on opacity { NumberAnimation { duration: Style.duration(120); easing.type: Easing.InOutQuad } }
+      }
+
+      MouseArea {
+        id: cancelMouse
+        anchors.fill: parent
+        enabled: root.interactive && root.current && root.controller.cancelRevealed
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.controller.cancelRequest()
       }
     }
 
     Rectangle {
       id: justificationPill
       property string program: root.current ? root.controller.labelProgram : ""
-      visible: root.current && (!root.controller.requesterPending || root.controller.currentLabel !== "")
-      width: Math.min(Math.max(justificationText.implicitWidth, programText.implicitWidth) + Style.space(24), root.width - Style.gapsOut * 2)
-      height: program !== "" ? justificationText.implicitHeight + programText.implicitHeight + Style.space(16) : Style.space(28)
+      // A whitespace-only label is not a label yet: wait for the agent mark.
+      visible: root.current && (!root.controller.requesterPending || PolkitModel.singleLine(root.controller.currentLabel) !== "")
+      // Measured apart from the lines, whose width follows this one.
+      width: {
+        var labelWidth = Math.max(labelMetrics.advanceWidth, labelMetrics.boundingRect.width)
+        var programWidth = program !== "" ? Math.max(programMetrics.advanceWidth, programMetrics.boundingRect.width) : 0
+        var naturalWidth = Math.ceil(Math.max(labelWidth, programWidth)) + Style.space(24)
+        return root.width > 0 ? Math.min(naturalWidth, Math.max(0, root.width - Style.gapsOut * 2)) : naturalWidth
+      }
+      height: Math.max(Style.space(28), justificationLines.implicitHeight + Style.space(program !== "" ? 16 : 10))
       anchors.horizontalCenter: card.horizontalCenter
       anchors.bottom: card.top
       anchors.bottomMargin: Style.space(10)
       radius: root.cornerRadius
       color: root.background
+      clip: true
+
+      TextMetrics { id: labelMetrics; font: justificationText.font; text: justificationText.text }
+      TextMetrics { id: programMetrics; font: programText.font; text: programText.text }
 
       Column {
-        anchors.fill: parent
+        id: justificationLines
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
         anchors.leftMargin: Style.space(12)
         anchors.rightMargin: Style.space(12)
-        anchors.topMargin: justificationPill.program !== "" ? Style.space(6) : 0
-        anchors.bottomMargin: justificationPill.program !== "" ? Style.space(6) : 0
         spacing: Style.space(2)
 
         Text {
           id: justificationText
           width: parent.width
           textFormat: Text.PlainText
+          maximumLineCount: 1
           text: root.current ? root.controller.authorizationLabel(root.controller.currentMessage) : ""
           color: root.foreground
           font.family: root.fontFamily
@@ -673,8 +745,9 @@ Item {
         Text {
           id: programText
           width: parent.width
-          visible: justificationPill.program !== ""
           textFormat: Text.PlainText
+          maximumLineCount: 1
+          visible: justificationPill.program !== ""
           text: justificationPill.program
           color: root.foreground
           opacity: 0.62

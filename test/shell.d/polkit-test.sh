@@ -13,17 +13,17 @@ assert(!polkit.promptLooksFingerprint('Password:'), 'polkit ignores password pro
 
 assertEqual(
   polkit.authorizationLabel("Authentication is needed to run `/usr/bin/true' as the super user"),
-  "Authorize running '/usr/bin/true'",
-  'polkit shortens the standard pkexec message'
+  'Authorize running command',
+  'polkit uses a heading for standard pkexec prompts while the command goes on line two'
 )
 assertEqual(
   polkit.authorizationLabel("Authentication is needed to run `/usr/bin/true' as the super user", undefined, 'Claude'),
-  "Authorize Claude to run '/usr/bin/true'",
-  'polkit names the agent a pkexec prompt comes from'
+  'Authorize Claude to run command',
+  'polkit names the agent in the heading for pkexec prompts'
 )
 assertEqual(
   polkit.authorizationLabel("Authentication is needed to run `/usr/bin/true' as the super user", undefined, ''),
-  "Authorize running '/usr/bin/true'",
+  'Authorize running command',
   'polkit falls back when no agent name is given'
 )
 assertEqual(
@@ -35,6 +35,37 @@ assertEqual(
   polkit.authorizationLabel('Authentication is required to change system settings'),
   'Authentication is required to change system settings',
   'polkit preserves custom authorization messages'
+)
+assertEqual(
+  polkit.authorizationLabel('Set up fingerprint authentication', key => key === 'fingerprint.authorize' ? 'Opsæt fingeraftryksgodkendelse' : key),
+  'Opsæt fingeraftryksgodkendelse',
+  'polkit translates the fingerprint setup policy message through the shell catalog'
+)
+assertEqual(
+  polkit.promptProgram('Set up fingerprint authentication'),
+  '',
+  'fingerprint setup policy message hides the command line'
+)
+const multilineSh = "Authentication is needed to run `/usr/bin/sh -c\nfor f in /sys/device ... [ -w \"$f\" ] && echo 1 > \"$f\"\ndone\n' as the super user"
+assertEqual(
+  polkit.authorizationLabel(multilineSh),
+  'Authorize running command',
+  'polkit keeps a single-line heading for multi-line pkexec commands'
+)
+assertEqual(
+  polkit.authorizationLabel(multilineSh, undefined, 'Antigravity'),
+  'Authorize Antigravity to run command',
+  'polkit names the agent in the heading for multi-line pkexec commands'
+)
+assertEqual(
+  polkit.authorizationLabel("Authentication is required\nto update\tfirmware\n"),
+  'Authentication is required to update firmware',
+  'polkit collapses embedded newlines in custom authorization messages'
+)
+assertEqual(
+  polkit.promptProgram(multilineSh),
+  "/usr/bin/sh -c\nfor f in /sys/device ... [ -w \"$f\" ] && echo 1 > \"$f\"\ndone\n",
+  'promptProgram preserves raw newlines so requester matching stays exact'
 )
 
 // A command that knows what its pkexec is for labels the prompt for that
@@ -52,6 +83,20 @@ assertEqual(polkit.expectedLabel(cutPrompt, { program: longLine, label: 'Claude 
 assertEqual(polkit.expectedLabel("Authentication is needed to run `/usr/bin/pacman -S valkey' as the super user", { program: 'pacman -S valkey', label: 'Install Valkey', until: 1000 }, 500), 'Install Valkey', 'a bare program name matches the resolved path in the prompt')
 assertEqual(polkit.expectedLabel("Authentication is needed to run `/usr/bin/unpacman -S valkey' as the super user", { program: 'pacman -S valkey', label: 'Install Valkey', until: 1000 }, 500), '', 'a bare program name does not match a different program suffix')
 assertEqual(polkit.expectedLabel("Authentication is needed to run `/usr/bin/echo /usr/bin/pacman -S valkey' as the super user", { program: 'pacman -S valkey', label: 'Install Valkey', until: 1000 }, 500), '', 'a bare program name does not match when appearing inside arguments')
+const longExe = '/usr/share/omarchy/bin/omarchy-setup-security-fingerprint-enroll enroll right-index-finger'
+const cutExePrompt = "Authentication is needed to run `" + longExe.slice(0, 38) + ' ... ' + longExe.slice(-37) + "' as the super user"
+assertEqual(
+  polkit.expectedLabel(cutExePrompt, { program: 'omarchy-setup-security-fingerprint-enroll enroll right-index-finger', label: 'Set up fingerprint authentication', until: 1000 }, 500),
+  'Set up fingerprint authentication',
+  'a bare program name matches even when pkexec cuts inside the executable name'
+)
+const badPrefixExe = '/usr/share/omarchy/bin/unomarchy-setup-security-fingerprint-enroll enroll right-index-finger'
+const cutBadPrefixPrompt = "Authentication is needed to run `" + badPrefixExe.slice(0, 38) + ' ... ' + badPrefixExe.slice(-37) + "' as the super user"
+assertEqual(
+  polkit.expectedLabel(cutBadPrefixPrompt, { program: 'omarchy-setup-security-fingerprint-enroll enroll right-index-finger', label: 'Set up fingerprint authentication', until: 1000 }, 500),
+  '',
+  'a bare program name cut inside the executable still rejects a different program prefix'
+)
 assertEqual(polkit.promptProgram(pacman), '/usr/bin/pacman', 'a pkexec prompt names the program it runs, which a label never hides')
 assertEqual(polkit.promptProgram("Authentication is needed to run `/usr/bin/sh -c echo it's' as the super user"), "/usr/bin/sh -c echo it's", 'a command line holding a quote is read up to the quote that closes it')
 assertEqual(JSON.stringify(polkit.parseRequester('claude\tClaude\t0\n')), JSON.stringify({ mark: 'claude', name: 'Claude', light: false }), 'parseRequester reads mark, display name, and light flag')
@@ -93,6 +138,7 @@ const controllerSource = fs.readFileSync(path.join(root, 'shell/plugins/polkit/P
 assert(!/id:\s*closeTimer/.test(controllerSource), 'the password card does not keep a close timer')
 assert(!polkit.faceLaneWantsKeyboard({ outcome: 'cancelled', phase: 'closing' }), 'a polkit result releases the keyboard as soon as it has an outcome')
 
+const labelProgramExpr = controllerSource.match(/readonly property string labelProgram:\s*([^\n]+)/)[1]
 const extractFn = (name) => {
   const m = controllerSource.match(new RegExp(`^( *)function ${name}\\([^)]*\\)\\s*\\{([\\s\\S]*?)\\n\\1\\}`, 'm'))
   if (!m) throw new Error('missing function ' + name)
@@ -108,6 +154,8 @@ const makeScope = () => {
     driveDevice: '',
     driveLabel: '',
     driveQueue: [],
+    cancelRevealed: false,
+    pointerGate: { reset: () => {} },
     currentLabel: 'label',
     currentMessage: 'auth',
     responseRequired: false,
@@ -119,6 +167,8 @@ const makeScope = () => {
       isCompleted: false,
       cancelAuthenticationRequest: () => { cancelled += 1 }
     },
+    currentAgent: null,
+    PolkitModel: polkit,
     I18n: { t: key => key === 'polkit.unlockDrive' ? 'Unlock %1' : key },
     Qt: { callLater: fn => { scope.later.push(fn) } },
     later: [],
@@ -134,6 +184,9 @@ const makeScope = () => {
   scope.resetLane = () => { scope.lane.phase = 'closed' }
   vm.createContext(scope)
   vm.runInContext([
+    extractFn('authorizationLabel'),
+    extractFn('hideCancel'),
+    extractFn('beginRealFlow'),
     extractFn('nextDrive'),
     extractFn('beginDrive'),
     extractFn('driveChecked'),
@@ -142,6 +195,7 @@ const makeScope = () => {
     extractFn('onAuthenticationSucceeded'),
     extractFn('onAuthenticationRequestCancelled')
   ].join('\n'), scope)
+  scope.getLabelProgram = () => vm.runInContext(`(${labelProgramExpr})`, scope)
   return scope
 }
 
@@ -171,6 +225,51 @@ const makeScope = () => {
   s.driveChecked('/dev/sdb1', 0, '')
   assertEqual(s.driveDevice, '', 'a successful drive unlock clears the card in the same turn')
   assertEqual(s.lane.phase, 'closed', 'a successful drive unlock does not wait out an exit')
+}
+{
+  // Multi-line labels and commands collapse to a single line in the pill,
+  // and whitespace-only messages fall back to the default prompt.
+  const s = makeScope()
+  s.currentLabel = 'Apply\nGPU   workaround'
+  s.currentMessage = multilineSh
+  assertEqual(s.authorizationLabel(multilineSh), 'Apply GPU workaround', 'agent authorizationLabel flattens multi-line custom labels')
+  assertEqual(
+    s.getLabelProgram(),
+    '/usr/bin/sh -c for f in /sys/device ... [ -w "$f" ] && echo 1 > "$f" done',
+    'agent labelProgram flattens multi-line commands for display'
+  )
+  s.currentLabel = ''
+  assertEqual(
+    s.getLabelProgram(),
+    '/usr/bin/sh -c for f in /sys/device ... [ -w "$f" ] && echo 1 > "$f" done',
+    'unlabelled pkexec prompt still shows its command on the second line'
+  )
+  s.currentMessage = 'Authentication is required to format Crucial X10 Pro (/dev/sda)'
+  assertEqual(s.getLabelProgram(), '', 'non-pkexec prompts leave the second line empty')
+  s.currentLabel = '   \n  '
+  assertEqual(s.authorizationLabel('  \n\t '), 'polkit.authenticationNeeded', 'whitespace-only label and message fall back to default authentication prompt')
+}
+{
+  // Revealing the Cancel pill on one prompt never leaks into the next prompt
+  // (whether advancing to a queued drive or preempting a drive with polkit).
+  const s = makeScope()
+  s.cancelRevealed = true
+  s.driveQueue = [{ device: '/dev/sdb1', label: 'Backup' }]
+  s.cancelRequest()
+  assertEqual(s.cancelRevealed, false, 'cancelling polkit resets cancelRevealed before advancing to a queued drive')
+  s.cancelRevealed = true
+  s.previewing = false
+  s.driveDevice = ''
+  s.requestSerial = 1
+  s.expected = null
+  s.currentMessage = ''
+  s.syncFromFlow = () => {}
+  s.findRequester = () => {}
+  s.refreshLidState = () => {}
+  s.lidWait = { restart() {} }
+  s.rearmEmptySubmit = () => {}
+  s.beginRealFlow({ isCompleted: false })
+  assertEqual(s.cancelRevealed, false, 'preempting an active drive prompt with polkit resets cancelRevealed')
 }
 JS
 
@@ -257,3 +356,12 @@ fake_process 200 1 foot "$uid"
 fake_process 201 200 pkexec "$uid" /usr/bin/true
 [[ -z $(requester /usr/bin/true) ]] || fail "polkit names no agent when two waiting pkexecs disagree"
 pass "polkit names no agent when two waiting pkexecs disagree"
+
+rm -rf "${proc_dir:?}"/*
+multiline_script=$'for f in /sys/devices/system/cpu/cpu*/cpufreq/boost; do\n  [ -w "$f" ] && echo 1 > "$f"\ndone'
+fake_process 100 1 agy "$uid"
+fake_process 101 100 pkexec "$uid" /usr/bin/sh -c "$multiline_script"
+multiline_raw="/usr/bin/sh -c $multiline_script"
+multiline_shown="${multiline_raw:0:38} ... ${multiline_raw: -37}"
+[[ $(requester "$multiline_shown") == $'agy\tAntigravity\t1' ]] || fail "polkit still recognizes the agent behind a multi-line pkexec command"
+pass "polkit still recognizes the agent behind a multi-line pkexec command"
