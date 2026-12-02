@@ -81,7 +81,7 @@ assert(
   'the settled resume wakes the panel, keeps committing lock buffers, and wakes it once more later'
 )
 assert(
-  /function runWake\(\) \{[\s\S]*?root\.rearmLockPresentation\(\)/.test(serviceQml),
+  /function runWake\([^)]*\) \{[\s\S]*?root\.rearmLockPresentation\(\)/.test(serviceQml),
   'every wake commits a new lock buffer, including a resume without a lid or output change'
 )
 assert(
