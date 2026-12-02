@@ -459,8 +459,29 @@ const pluginQml = fs.readdirSync(pluginDir).filter((name) => name.endsWith('.qml
 
 assert(/property var pluginRegistry/.test(agentQml), 'polkit agent declares pluginRegistry so ensureService injects the real registry')
 assert(!/property\s+\S+\s+shell\b/.test(pluginQml), 'nothing in the polkit plugin declares shell')
-const qmlWithoutImages = pluginQml.replace(/\bImage\s*\{[^}]*\}/g, '')
-assert(!/\bsource:/.test(qmlWithoutImages) && !/setSource\(/.test(pluginQml) && !/FaceScanRing/.test(pluginQml), 'no QML is loaded from a URL into the polkit windows')
+function qmlSourceLoadsComponent(qml) {
+  const re = /\bsource:/g
+  let match
+  while ((match = re.exec(qml))) {
+    let depth = 0
+    let open = -1
+    for (let i = match.index - 1; i >= 0; i--) {
+      const ch = qml[i]
+      if (ch === '}') depth++
+      else if (ch === '{') {
+        if (depth === 0) {
+          open = i
+          break
+        }
+        depth--
+      }
+    }
+    const type = open < 0 ? '' : (qml.slice(0, open).match(/([A-Za-z_][A-Za-z0-9_]*)\s*$/) || [])[1]
+    if (type !== 'Image') return true
+  }
+  return false
+}
+assert(!qmlSourceLoadsComponent(pluginQml) && !/setSource\(/.test(pluginQml) && !/FaceScanRing/.test(pluginQml), 'no QML is loaded from a URL into the polkit windows')
 assert(!fs.existsSync(path.join(pluginDir, 'FaceScanRing.qml')), 'first-party FaceScanRing is gone')
 assert(!/chromeContext/.test(pluginQml), 'chromeContext is gone: a QtObject parented to the agent root is a walk back to the field')
 assert(!/item\.chrome/.test(pluginQml) && !/item\.flow/.test(pluginQml), 'nothing host-owned is handed to a chrome plugin')
