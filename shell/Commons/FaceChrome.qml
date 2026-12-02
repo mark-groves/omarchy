@@ -1,6 +1,5 @@
 pragma Singleton
 import QtQuick
-import Quickshell
 import Quickshell.Io
 
 // Loads a third-party face chrome plugin's paint module and exposes it as two
@@ -125,11 +124,13 @@ QtObject {
     try {
       // Function, not eval: the module body cannot capture anything local to
       // this file, so it has no path to `root`, the FileView, or the registry.
+      // qmllint disable literal-constructor
       var factory = new Function(
         src + "\nreturn { frame: typeof frame === 'function' ? frame : null,"
         + " holdMs: typeof holdMs === 'function' ? holdMs : null,"
         + " scanMs: typeof scanMs === 'function' ? scanMs : null,"
         + " resultMs: typeof resultMs === 'function' ? resultMs : null };")
+      // qmllint enable literal-constructor
       built = factory()
     } catch (e) {
       root.reject("did not evaluate: " + e)
