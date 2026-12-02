@@ -339,7 +339,7 @@ if (( ${#skipped[@]} > 0 )); then
 fi
 
 print_slowest() {
-  local rows=() name ms
+  local rows=() name ms ranked=() row shown=0
   for test in "${tests[@]}"; do
     name=$(basename "$test")
     [[ -f $workdir/$name.time ]] || continue
@@ -348,9 +348,15 @@ print_slowest() {
   done
   (( ${#rows[@]} > 0 )) || return 0
   printf '\nSlowest test files:\n'
-  printf '%s\n' "${rows[@]}" | sort -rn | head -n 10 | while read -r ms rel; do
+  # sort must finish writing. head would close the pipe after ten lines, and
+  # pipefail then fails a green suite.
+  mapfile -t ranked < <(printf '%s\n' "${rows[@]}" | sort -rn)
+  for row in "${ranked[@]}"; do
+    (( shown >= 10 )) && break
+    read -r ms rel <<<"$row"
     ms=$(( 10#$ms ))
     printf '  %6d.%02ds  %s\n' "$(( ms / 1000 ))" "$(( (ms % 1000) / 10 ))" "$rel"
+    shown=$(( shown + 1 ))
   done
 }
 

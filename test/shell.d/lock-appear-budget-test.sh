@@ -8,6 +8,9 @@
 # path is bounded separately by omarchy-system-sleep-lock and its
 # sleep-lock test. Fastest of three; the appearances are scaled to machine
 # process speed, the view build to how fast the shell itself starts.
+# Shell ping exists before plugin services are compiled, and a cold home
+# deletes the QML disk cache, so one untimed start fills that cache first.
+# The measured starts still get an empty session home.
 
 set -euo pipefail
 
@@ -20,6 +23,19 @@ BUDGET_MS=$(( ${OMARCHY_LOCK_APPEAR_BUDGET_MS:-300} * SPEED_PERCENT / 100 ))
 REOPEN_BUDGET_MS=$(( ${OMARCHY_LOCK_REAPPEAR_BUDGET_MS:-150} * SPEED_PERCENT / 100 ))
 
 setup_scratch_shell
+
+# Outside the session home, so reset_scratch_home keeps the compiled services.
+export QML_DISK_CACHE_PATH="$SCRATCH_DIR/qmlcache"
+mkdir -p "$QML_DISK_CACHE_PATH"
+start_scratch_shell
+wait_scratch_shell
+for _ in {1..80}; do
+  [[ $(scratch_ipc lock status 2>/dev/null || true) == '{"locked":'* ]] && break
+  kill -0 "$SCRATCH_PID" 2>/dev/null || fail "lock service becomes available"
+  sleep 0.1
+done
+[[ $(scratch_ipc lock status 2>/dev/null || true) == '{"locked":'* ]] || fail "lock service becomes available"
+stop_scratch_shell
 
 appear_ms() {
   local start end
@@ -69,7 +85,8 @@ answer_best=""
 first_best=""
 reopen_best=""
 for round in 1 2 3; do
-  (( round == 1 )) || { stop_scratch_shell; reset_scratch_home; }
+  (( round == 1 )) || stop_scratch_shell
+  reset_scratch_home
   launch_start=$EPOCHREALTIME
   start_scratch_shell
   wait_scratch_shell
