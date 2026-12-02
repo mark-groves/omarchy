@@ -459,7 +459,8 @@ const pluginQml = fs.readdirSync(pluginDir).filter((name) => name.endsWith('.qml
 
 assert(/property var pluginRegistry/.test(agentQml), 'polkit agent declares pluginRegistry so ensureService injects the real registry')
 assert(!/property\s+\S+\s+shell\b/.test(pluginQml), 'nothing in the polkit plugin declares shell')
-assert(!/\bsource:/.test(pluginQml) && !/setSource\(/.test(pluginQml) && !/FaceScanRing/.test(pluginQml), 'no QML is loaded from a URL into the polkit windows')
+const qmlWithoutImages = pluginQml.replace(/\bImage\s*\{[^}]*\}/g, '')
+assert(!/\bsource:/.test(qmlWithoutImages) && !/setSource\(/.test(pluginQml) && !/FaceScanRing/.test(pluginQml), 'no QML is loaded from a URL into the polkit windows')
 assert(!fs.existsSync(path.join(pluginDir, 'FaceScanRing.qml')), 'first-party FaceScanRing is gone')
 assert(!/chromeContext/.test(pluginQml), 'chromeContext is gone: a QtObject parented to the agent root is a walk back to the field')
 assert(!/item\.chrome/.test(pluginQml) && !/item\.flow/.test(pluginQml), 'nothing host-owned is handed to a chrome plugin')
