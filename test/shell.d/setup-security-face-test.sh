@@ -460,10 +460,13 @@ assert_same "$test_tmp/remove-include/sudo.expected" "$test_tmp/remove-include/t
 pass "remove takes face out of a stack Ask first would refuse"
 
 fingerprint_setup="$ROOT/bin/omarchy-setup-security-fingerprint"
+fingerprint_apply="$ROOT/bin/omarchy-apply-fingerprint-pam"
 fingerprint_remove="$ROOT/bin/omarchy-remove-security-fingerprint"
-grep -F 'omarchy-pam-pair-add /etc/pam.d/sudo pam_fprintd.so' "$fingerprint_setup" >/dev/null ||
+grep -F 'omarchy-apply-fingerprint-pam' "$fingerprint_setup" >/dev/null ||
+  fail "fingerprint setup applies the fingerprint PAM stack"
+grep -F 'omarchy-pam-pair-add /etc/pam.d/sudo pam_fprintd.so' "$fingerprint_apply" >/dev/null ||
   fail "fingerprint setup pair-adds sudo fprintd"
-if grep -E "sed[[:space:]].*pam_fprintd" "$fingerprint_setup" >/dev/null; then
+if grep -E "sed[[:space:]].*pam_fprintd" "$fingerprint_setup" "$fingerprint_apply" >/dev/null; then
   fail "fingerprint setup no longer sed-inserts sudo fprintd"
 fi
 pass "fingerprint setup pair-adds sudo fprintd"
