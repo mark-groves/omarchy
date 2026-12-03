@@ -61,6 +61,10 @@ qmk-hid
 linux-omarchy-openrazer
 openrazer-driver
 
+# Xbox controllers over Bluetooth
+linux-omarchy-xpadneo
+xpadneo
+
 # Microsoft Surface
 linux-firmware-marvell
 
