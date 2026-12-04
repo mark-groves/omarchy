@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
       - name: Check the pull request shape
@@ -37,7 +37,7 @@ jobs:
           if ! command -v lua >/dev/null; then
             sudo ln -sf "$(command -v lua5.4)" /usr/bin/lua
           fi
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       - name: Shape, layout, and polkit tests
