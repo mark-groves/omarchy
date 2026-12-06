@@ -459,9 +459,9 @@ assert_same "$test_tmp/remove-include/sudo.expected" "$test_tmp/remove-include/t
   "remove keeps the other include and leaves the vendor lines"
 pass "remove takes face out of a stack Ask first would refuse"
 
-fingerprint_setup="$ROOT/bin/omarchy-setup-security-fingerprint"
+fingerprint_setup="$ROOT/bin/omarchy-security-fingerprint"
 fingerprint_apply="$ROOT/bin/omarchy-apply-fingerprint-pam"
-fingerprint_remove="$ROOT/bin/omarchy-remove-security-fingerprint"
+fingerprint_remove="$ROOT/bin/omarchy-security-fingerprint"
 grep -F 'omarchy-apply-fingerprint-pam' "$fingerprint_setup" >/dev/null ||
   fail "fingerprint setup applies the fingerprint PAM stack"
 grep -F 'omarchy-pam-pair-add /etc/pam.d/sudo pam_fprintd.so' "$fingerprint_apply" >/dev/null ||

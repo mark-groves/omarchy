@@ -12,7 +12,7 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
 
 helper="$ROOT/bin/omarchy-apply-polkit-pam"
 
-for setup in omarchy-apply-fingerprint-pam omarchy-setup-security-fido2; do
+for setup in omarchy-apply-fingerprint-pam omarchy-security-fido2; do
   script="$ROOT/bin/$setup"
   method=fingerprint
   if [[ $setup == *fido2 ]]; then
