@@ -460,8 +460,10 @@ mapfile -d '' -t terminal_args <"$terminal_log"
 : >"$install_log"
 omarchy-default-agent --install cursor-agent >"$test_tmp/cursor-install-output"
 mapfile -t cursor_install_calls <"$cursor_install_log"
-[[ ${cursor_install_calls[0]} == "--check" && ${cursor_install_calls[1]} == "" ]] ||
-  fail "visible Cursor installation fetches the official CLI after PATH misses"
+# The CPU guard probes presence first, then the installer checks PATH again
+# before fetching the tarball.
+[[ ${cursor_install_calls[0]} == "--check" && ${cursor_install_calls[1]} == "--check" && ${cursor_install_calls[2]} == "" ]] ||
+  fail "visible Cursor installation fetches the official CLI after PATH misses" "$(printf '%q\n' "${cursor_install_calls[@]}")"
 [[ ! -s $install_log ]] || fail "visible Cursor installation does not use a package"
 [[ $(omarchy-default-agent) == "cursor-agent" ]] || fail "visible Cursor installation changes the selection after install succeeds"
 mapfile -d '' -t agent_open_args <"$agent_open_log"
