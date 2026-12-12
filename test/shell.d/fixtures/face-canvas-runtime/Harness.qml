@@ -98,8 +98,32 @@ Window {
       win.report("volume")
       console.log("RESULT layers frames=" + FaceChrome.frameCalls
         + " raster=" + Number(!!card.canvas || card.glowOn))
-      Qt.quit()
+      Style.reduceMotion = false
+      win.checkHandoff("recognized", 1542)
     }
+  }
+
+  // In polkit the lane can publish its next epoch before the canvas
+  // receives the verdict. Exercise the host clock in that exact order.
+  function checkHandoff(result, scanMs) {
+    card.cardState = "scanning"
+    card.advanceArt(card.artWallMs + scanMs)
+    card.playbackEpoch++
+    card.cardState = result
+    Qt.callLater(() => {
+      console.log("RESULT " + result + " origin=" + Math.round(card.artClock - card.artElapsed))
+      if (result === "recognized") win.checkHandoff("notRecognized", 737)
+      else {
+        // An epoch alone is still a real scan restart after resume.
+        card.cardState = "scanning"
+        card.advanceArt(card.artWallMs + 4000)
+        card.playbackEpoch++
+        Qt.callLater(() => {
+          console.log("RESULT restart clock=" + Math.round(card.artClock))
+          Qt.quit()
+        })
+      }
+    })
   }
 
   Timer {

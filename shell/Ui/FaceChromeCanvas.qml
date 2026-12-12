@@ -88,6 +88,7 @@ Item {
   // Surfaces bump this when a new result should play, including a repeat of
   // the same state string. PAM time is not part of the cycle.
   property int playbackEpoch: 0
+  property int cycleEpoch: 0
   // The lock bumps this when the surface must commit a new buffer after resume.
   property int presentEpoch: 0
   property bool resultLatched: false
@@ -295,11 +296,21 @@ Item {
     if (root.resultLatched || !Playback.isHeldState(root.cardState)) return
     root.resultLatched = true
     console.log("face hold played", root.cardState, "by", why, "surface", root.surface || "-", "swaps", root.presentedSwaps,
-      "ticks", root.animationTicks, "elapsed", Math.round(root.elapsed), "kicks", root.stallKicks)
+      "ticks", root.animationTicks, "elapsed", Math.round(root.elapsed), "kicks", root.stallKicks,
+      "artStartMs", Math.round(root.artClock - root.artElapsed))
     root.resultPlayed()
   }
 
+  // Polkit can publish the epoch before the new state in the same turn.
+  // Restarting the old scan here would zero the pose clock at the verdict.
+  // State changes apply immediately. Only replay an epoch left unhandled
+  // after the bindings settle (e.g. resuming a scan after suspend).
+  function replayIfNeeded() {
+    if (root.cycleEpoch !== root.playbackEpoch) root.beginCycle()
+  }
+
   function beginCycle() {
+    cycleEpoch = playbackEpoch
     elapsed = 0
     if (root.volumeOn && root.cardState === "scanning") artClock = 0
     artElapsed = 0
@@ -359,7 +370,7 @@ Item {
 
   onVolumeOnChanged: if (root.volumeOn && root.shown) root.glassLit = true
   onCardStateChanged: beginCycle()
-  onPlaybackEpochChanged: beginCycle()
+  onPlaybackEpochChanged: Qt.callLater(root.replayIfNeeded)
   onPresentEpochChanged: root.repaint()
   onPresentingChanged: {
     root.lastSwapMs = 0

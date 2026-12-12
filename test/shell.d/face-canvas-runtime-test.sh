@@ -65,6 +65,11 @@ if ! grep -q "RESULT software" <<<"$output"; then
   (( $(field layers frames) == 0 && $(field layers raster) == 0 )) \
     || fail "a volume plays with no plugin frame calls or canvas layers" "$output"
   pass "a volume plays with no plugin frame calls or canvas layers"
+  (( $(field recognized origin) == 1542 && $(field notRecognized origin) == 737 )) \
+    || fail "a verdict keeps the scan pose when the playback epoch arrives first" "$output"
+  pass "a verdict keeps the scan pose when the playback epoch arrives first"
+  (( $(field restart clock) < 1000 )) || fail "an epoch alone restarts a continuing scan" "$output"
+  pass "an epoch alone restarts a continuing scan"
 fi
 
 # The same canvas at scale 2, against a stub plugin that can be made slow.
