@@ -1,12 +1,12 @@
 # Polkit chrome slot
 
-First-party `omarchy.polkit` owns PAM detection, the exclusive overlay, the password field, and card geometry. Unique face (or later fingerprint) motion is reserved for a plugin, but the agent does not instantiate plugin QML in the credential card. A loaded item under the same `BorderSurface` as `passwordInput` can walk `parent` and read the field. The card paints the first-party glyph and hint. The plugin is not handed `flow.submit` or a `PamContext`.
+First-party `omarchy.polkit` owns PAM detection, the exclusive overlay, the password field, and card geometry. An enabled plugin can supply face artwork and timing. The shell owns the renderer and never instantiates plugin QML in the credential card. A loaded item under the same `BorderSurface` as `passwordInput` can walk `parent` and read the field. The host paints the hint and supplies the default glyph. The plugin is not handed `flow.submit` or a `PamContext`.
 
 The plugin's files split the work:
 
 - `PolkitAgent.qml` - Quickshell's `PolkitAgent` service, the card's two windows (`omarchy-polkit` for requests, `omarchy-polkit-preview` for the preview) and the `polkit` IPC target.
 - `PolkitController.qml` - one request at a time: the flow it came on, the face lane, the field's submit rules, the probe lines and `status`.
-- `PolkitCard.qml` - the pixels: scrim, card, face area, captions, field and justification pill. `PolkitCaption.qml` is one caption slot.
+- `PolkitCard.qml` - the pixels: scrim, card, face area, captions, field and justification pill. It shares `shell/Ui/FaceCaption.qml` with the lock view.
 - `PolkitModel.js` - pure: reading the PAM stack, slot resolution, and the face lane reducer.
 - `FakeFlow.qml` - the preview's scripted stand-in for `AuthFlow`.
 
@@ -35,13 +35,30 @@ Discovery scans enabled third-party manifests for the card's key. The lowest plu
 
 A face card keeps its layout with no plugin: the face area holds the first-party idle mark throughout and the captions carry each state. Nothing can play a result, so a match closes the card at once and a miss goes straight back to the field. A fingerprint card stays square and paints the first-party glyph. Howdy still runs from `/etc/pam.d/polkit-1`. Missing chrome is a normal state, not a failed agent.
 
-The published card is [mark-groves/omarchy-face](https://github.com/mark-groves/omarchy-face). Install with `omarchy plugin add https://github.com/mark-groves/omarchy-face --enable`. That command never uses sudo. On this host its own service and panel stay quiet, since the host draws the card.
+The published card is [mark-groves/omarchy-face](https://github.com/mark-groves/omarchy-face). Install with `omarchy plugin add https://github.com/mark-groves/omarchy-face --enable`. That command never uses sudo. On this host the standalone panel handles sudo and sudo -i. Polkit and lock use the shell renderer.
 
 ## Face card paint contract
 
-A face chrome's entry point is a JavaScript module that exports `frame(size, spec)` and `holdMs(state)`, and optionally `scanMs()`: how much of the scan to present before a fast match plays, clamped to 3 s. `FaceChrome` evaluates it and hands it only numbers: `spec` is `{ state, clock, elapsed, host }`. The module returns draw ops, which `FaceCardPainter.js` replays on a host-owned canvas as hostile input. Non-finite values are dropped; alpha, glow and line width are clamped; coordinates are bounded; ops, path commands and glow ops are capped (6000, 600 and 2000). Holds are clamped to 2 s.
+`FaceChrome` loads the selected value module once for both polkit and lock. The module provides `frame(size, spec)` for canvas hosts and `holdMs(state)` for the duration of each result, capped at two seconds. An optional `scanMs()` sets a minimum display time before a fast match, capped at three seconds and disabled for reduced motion. Both presentations use `FaceChrome.cardSide` (220 logical pixels). Only swaps of the presenting window advance the normal result hold. The existing stall ceilings remain in effect.
 
-The card is `FaceChrome.cardSide` (220) logical px on the lock screen and the polkit card.
+### Volume version 1
+
+A module can declare `var volumeVersion = 1`. The shell resolves `volume.png` next to the local entry point. The image is a 1536 × 2048 RGB atlas of eight columns and eight rows of 192 × 256 tiles. Consecutive RGB channels store three successive depth planes, for 192 planes total. The distance is `sample * 0.425 - 0.1` for a normalised sample, at 80 samples per model unit.
+
+`Ui/FaceVolume.qml` draws this field through the shell's own shader at the window's pixel ratio. The shell supplies the palette, scan clock and signed result time. It reads the selected plugin's `style` in `shell.json` for Lattice (`hud`), Radar (`radar`) or Contours (`holo`). A stationary dim pose precedes a scan in polkit. With reduced motion the card displays still poses. During volume playback the canvas layers are absent and the shell never calls the plugin's `frame()`.
+
+The host accepts neither a plugin shader URL nor an item for this slot. The reviewed shader source and package live together in `shell/Ui/`. To adopt a renderer change, review the source against the [standalone version](https://github.com/mark-groves/omarchy-face/blob/main/scan.frag), then rebuild the package with Qt Shader Tools from the Omarchy root.
+
+```bash
+cd shell/Ui
+/usr/lib/qt6/bin/qsb --glsl '300 es,150' --qsbversion 64 scan.frag -o scan.frag.qsb
+```
+
+Run `omarchy dev face bench --plugin /path/to/FaceCardFrame.js` to check native pixel size and swap gaps offscreen. The offscreen scene graph is uncapped. Use `omarchy dev face check` for presentation timing on a real monitor.
+
+### Canvas and fallback
+
+Other versions, a missing field, shader errors and the software scene graph use the canvas contract. The module receives a size and `spec = { state, clock, elapsed, host }`. It returns draw operations, which `FaceCardPainter.js` replays on a host-owned canvas. It drops non-finite values, bounds coordinates, alpha, glow and line width, and caps operations at 6000, path commands at 600 and glow operations at 2000.
 
 `FaceChromeCanvas` asks for a frame only when its last one has landed: `frame()` and the replay run on the shell's GUI thread, the raster on Qt's canvas thread, with at most one frame in flight. `spec.clock` and `spec.elapsed` follow the wall clock from the first presented frame of a state, and pause while the card is not presenting, so a slow host skips frames rather than slowing the animation; `clock - elapsed` stays constant through a state. The sharp layer rasterises at the panel's pixel ratio. Each showing measures the raster and the JS of its frames apart, and a card over budget starts its next showing a quality level down: a smaller sharp layer scaled up on the GPU, and a bloom repainted less often. `FaceChrome.qualityLevel` remembers the level for every surface until the plugin changes.
 
@@ -59,7 +76,7 @@ A level-1 host ignores the trailing glow and the blend op, and paints roles abov
 
 The lane itself is a pure reducer, `faceLaneStep(lane, event, env)`, so whole requests are tested in node (`test/shell.d/polkit-face-test.sh`). The controller turns flow signals and card callbacks into its events and runs the effects a change asks for. On an Ask first stack:
 
-- The card carries its face layout from the moment it opens: the face area with the idle mark, two caption slots ("Press Enter to use your face" over "or type your password"), and the field. The layout is chosen once the lid check returns (at most 200 ms, before the card fades in) and never changes during the request: nothing grows, moves or hides its space at Enter or at a result. Captions crossfade in their fixed slots.
+- The card carries its face layout from the moment it opens: the face area with the resting pose or idle glyph, two caption slots ("Press Enter to use your face" over "or type your password"), and the field. The layout is chosen once the lid check returns (at most 200 ms, before the card fades in) and never changes during the request: nothing grows, moves or hides its space at Enter or at a result. Each fixed-height caption fades out, swaps its text at zero opacity and fades back in.
 - An empty Enter counts once the field has had focus for the prompt for 600 ms, and never from autorepeat. The accepted Enter sets the scan before `flow.submit("")`, so the first frame after it is already scanning.
 - A success during the scan plays recognized: a match that beats the plugin's `scanMs()` waits for it, display only, then the plugin's hold plays and the card fades out. Keyboard and pointer go back to the desktop as soon as PAM approves.
 - A failed session during the scan plays not recognized, with no shake, then returns to the field offering another try or the password. The new session's prompt is never a miss.

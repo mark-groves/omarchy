@@ -81,7 +81,13 @@ Window {
   function awaitPlugin() {
     if (FaceChrome.ready) {
       win.report("env dpr=" + Screen.devicePixelRatio + " api=" + GraphicsInfo.api + " plugin=" + win.pluginPath)
-      win.after(10, win.benchFrames)
+      if (FaceChrome.volumeUrl) {
+        // There is one native resolution. No JS frames or isolated layers.
+        win.levelIndex = -1
+        win.after(10, win.nextLevel)
+      } else {
+        win.after(10, win.benchFrames)
+      }
       return
     }
     win.waitedMs += 50
@@ -224,7 +230,7 @@ Window {
 
   function awaitCard() {
     win.waitedMs += 50
-    if (win.card && win.card.canvas && win.card.canvas.available && win.card.glassLit) {
+    if (win.card && win.card.presenting && win.card.glassLit && (!FaceChrome.volumeUrl || win.card.volumeOn)) {
       // Let the first frames (V4 warm-up, image allocation) pass.
       win.after(400, function() { win.startMeasure("scanning") })
       return
@@ -257,6 +263,18 @@ Window {
     win.measuring = false
     var secs = (Date.now() - win.measureStart) / 1000
     var c = win.card
+    if (c.volumeOn) {
+      win.report("volume phase=" + win.phase + " nativePx=" + Math.round(win.side*Screen.devicePixelRatio)
+        + " swapsPerSec=" + (win.swaps/secs).toFixed(1) + " swapGap " + win.fmt(win.stats(win.swapGaps)))
+      if (win.phase === "scanning") {
+        win.cardState = "recognized"
+        win.after(50, function() { win.startMeasure("recognized") })
+      } else {
+        win.report("done")
+        Qt.quit()
+      }
+      return
+    }
     var line = "pipeline level=" + win.level + " phase=" + win.phase
       + " levelInUse=" + c.qualityLevel + " nextLevel=" + FaceChrome.qualityLevel
       + " paintsPerSec=" + (win.paints / secs).toFixed(1)

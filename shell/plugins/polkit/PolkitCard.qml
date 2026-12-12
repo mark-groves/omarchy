@@ -400,7 +400,7 @@ Item {
 
         Rectangle {
           anchors.fill: parent
-          visible: faceArea.glass
+          visible: faceArea.glass && !faceCanvas.volumeOn
           radius: Math.round(faceArea.width * 0.045)
           border.width: Math.max(1, Math.round(faceArea.width / 220))
           border.color: faceArea.glassTheme.edge
@@ -411,9 +411,29 @@ Item {
           }
         }
 
-        // The idle mark: the face-ID glyph, until a scan starts.
+        // Run the shader's clock up to the first scan pose. Its sinusoidal
+        // turn already eases to a stop. Hold there on return from a miss.
+        FaceVolume {
+          anchors.fill: parent
+          id: standby
+          visible: faceCanvas.volumeOn && root.faceState === "idle"
+          accent: root.accent
+          seconds: -.001
+          NumberAnimation {
+            target: standby
+            property: "seconds"
+            from: -.58
+            to: -.001
+            duration: Style.duration(250)
+            easing.type: Easing.Linear
+            running: root.shown && root.faceLayout && faceCanvas.volumeOn && !Style.reduceMotion
+          }
+        }
+
+        // The idle mark for a canvas-only plugin or an empty slot.
         Text {
           id: idleMark
+          visible: !faceCanvas.volumeOn
           anchors.centerIn: parent
           textFormat: Text.PlainText
           // md-face_recognition: a face in corner brackets, the face-ID mark.
@@ -450,7 +470,7 @@ Item {
         }
       }
 
-      PolkitCaption {
+      FaceCaption {
         id: primaryCaption
         objectName: "polkitCaptionPrimary"
         anchors.top: faceArea.bottom
@@ -462,12 +482,12 @@ Item {
         visible: root.faceLayout
         text: root.captionText(root.captions.primary)
         color: root.captions.error ? Commons.Color.polkit.textError : root.foreground
-        textOpacity: 0.86
-        fontFamily: root.fontFamily
-        pixelSize: Style.font.body
+        lineOpacity: 0.86
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.body
       }
 
-      PolkitCaption {
+      FaceCaption {
         id: secondaryCaption
         objectName: "polkitCaptionSecondary"
         anchors.top: primaryCaption.bottom
@@ -479,9 +499,9 @@ Item {
         visible: root.faceLayout
         text: root.captionText(root.captions.secondary)
         color: root.foreground
-        textOpacity: 0.44
-        fontFamily: root.fontFamily
-        pixelSize: Style.font.bodySmall
+        lineOpacity: 0.44
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
       }
 
       Row {

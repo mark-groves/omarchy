@@ -1007,7 +1007,8 @@ Item {
       faceScanning: root.previewVisible && (previewFaceDriver.driven
         ? previewFaceDriver.faceAuthenticating || previewFaceDriver.faceHolding
         : root.faceConfigured)
-      faceCardActive: !previewFaceDriver.driven || previewFaceDriver.faceCardActive
+      // Switching preview modes while unmapped must not start a scan.
+      faceCardActive: root.previewVisible && (!previewFaceDriver.driven || previewFaceDriver.faceCardActive)
       faceOnRequest: previewFaceDriver.driven
       unlocking: previewFaceDriver.faceUnlocking
       onFaceResultPlayed: previewFaceDriver.resultPlayed()
