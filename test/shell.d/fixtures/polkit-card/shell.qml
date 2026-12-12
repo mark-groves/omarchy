@@ -267,13 +267,31 @@ ShellRoot {
     {
       wait: 400,
       run: function() {
+        var caption = top.find(top.realCard, "polkitCaptionPrimary")
+        var label = caption.children[0]
+        var hint = label.text
+        var ink = String(label.color)
         top.flow.failSession("Face verification timed out")
+        if (!Style.reduceMotion)
+          top.check(label.text === hint && String(label.color) === ink, "the hint fades out in its original colour")
         var lane = top.controller.lane
         top.check(lane.faceState === "notRecognized" && lane.hold === "notRecognized", "a failed session during the scan is not recognized")
         top.check(lane.wrong === 0 && !top.controller.errorFlash && top.controller.shakeOffset === 0, "a face miss is not a wrong password")
         top.check(top.controller.wantsKeyboard, "the request stays live through a miss")
         top.flow.prompt()
         top.check(top.controller.lane.faceState === "notRecognized" && top.controller.lane.epoch === lane.epoch, "the next session's prompt is not another miss")
+      }
+    },
+    {
+      name: "the miss appears in its own colour",
+      until: function() {
+        var caption = top.find(top.realCard, "polkitCaptionPrimary")
+        return caption.children[0].text === caption.text
+      },
+      run: function() {
+        var caption = top.find(top.realCard, "polkitCaptionPrimary")
+        top.check(top.controller.lane.faceState === "notRecognized" && Qt.colorEqual(caption.children[0].color, caption.color),
+          "the miss appears in its own colour")
       }
     },
     {

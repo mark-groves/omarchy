@@ -11,6 +11,9 @@ Item {
   property real lineOpacity: 1
   property bool animate: true
 
+  readonly property bool fade: root.animate && root.visible && !Style.reduceMotion
+  readonly property int fadeOutMs: Style.duration(60)
+
   implicitHeight: Math.ceil(metrics.height)
   implicitWidth: label.implicitWidth
   opacity: root.lineOpacity
@@ -28,10 +31,19 @@ Item {
     text: root.text
     color: root.color
 
-    Behavior on text {
-      enabled: root.animate && root.visible && !Style.reduceMotion
+    // Switch ink at the same instant as the text, after the hint fades.
+    Behavior on color {
+      enabled: root.fade
       SequentialAnimation {
-        NumberAnimation { target: label; property: "opacity"; to: 0; duration: Style.duration(60); easing.type: Easing.OutCubic }
+        PauseAnimation { duration: root.fadeOutMs }
+        PropertyAction {}
+      }
+    }
+
+    Behavior on text {
+      enabled: root.fade
+      SequentialAnimation {
+        NumberAnimation { target: label; property: "opacity"; to: 0; duration: root.fadeOutMs; easing.type: Easing.OutCubic }
         PropertyAction {}
         NumberAnimation { target: label; property: "opacity"; to: 1; duration: Style.duration(120); easing.type: Easing.OutCubic }
       }
