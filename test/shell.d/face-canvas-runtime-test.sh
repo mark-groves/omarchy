@@ -58,6 +58,20 @@ pass "the hold lasts at least its 300 ms of presented frames"
   || fail "an inactive card credits no swaps to a new cycle" "$output"
 pass "an inactive card credits no swaps to a new cycle"
 
+if ! grep -q "RESULT software" <<<"$output"; then
+  (( $(field volume played) == 2 && $(field volume afterShowMs) >= 300 && $(field volume elapsed) >= 300 )) \
+    || fail "reduced motion still presents the volume result for its full hold" "$output"
+  pass "reduced motion still presents the volume result for its full hold"
+  (( $(field layers frames) == 0 && $(field layers raster) == 0 )) \
+    || fail "a volume plays with no plugin frame calls or canvas layers" "$output"
+  pass "a volume plays with no plugin frame calls or canvas layers"
+  (( $(field recognized origin) == 1542 && $(field notRecognized origin) == 737 )) \
+    || fail "a verdict keeps the scan pose when the playback epoch arrives first" "$output"
+  pass "a verdict keeps the scan pose when the playback epoch arrives first"
+  (( $(field restart clock) < 1000 )) || fail "an epoch alone restarts a continuing scan" "$output"
+  pass "an epoch alone restarts a continuing scan"
+fi
+
 # The same canvas at scale 2, against a stub plugin that can be made slow.
 output=$(cd "$fixture" && QT_SCALE_FACTOR=2 QT_FORCE_STDERR_LOGGING=1 QML_DISABLE_DISK_CACHE=1 XDG_RUNTIME_DIR=$(mktemp -d) QT_QPA_PLATFORM=offscreen timeout 60 "$qml_bin" -I . Pacing.qml 2>&1) \
   || fail "face canvas pacing harness runs" "$output"

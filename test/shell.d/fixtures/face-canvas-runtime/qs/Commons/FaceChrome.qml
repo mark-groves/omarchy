@@ -8,6 +8,8 @@ import QtQuick
 QtObject {
   property bool ready: true
   property int revision: 0
+  property string volumeUrl: ""
+  property int volumeMode: 0
   property int opLevel: 3
   property int qualityLevel: 0
 

@@ -9,10 +9,8 @@ import "../Commons/FaceTheme.js" as FaceTheme
 
 // The shared face-scan card, painted by the host.
 //
-// This Item and its Canvas belong to the shell. The plugin supplies numbers
-// and never sees either, which is what lets this sit on a credential surface
-// at all. Drop it next to a password field without fear: there is no plugin
-// object anywhere in this tree to walk out of.
+// Both the volume renderer and the fallback Canvas belong to the shell.
+// The module never receives an Item, a context or a window.
 Item {
   id: root
 
@@ -69,15 +67,15 @@ Item {
   // The plugin's clocks. They follow the wall clock while the card presents,
   // so a frame that lands late shows the art where it should be by then:
   // a slow card skips ahead, it never plays in slow motion. Both start
-  // counting at the cycle's first presented frame and pause while the card
-  // is not presenting. They advance together, so artClock - artElapsed is
-  // constant through a state, as the plugin contract requires.
+  // counting at the canvas's first presented frame. A ready volume needs
+  // no first raster and can start moving immediately. Only presented swaps
+  // count towards a result hold in either case.
   property real artClock: 0
   property real artElapsed: 0
   property real artWallMs: 0
 
   function advanceArt(now) {
-    if (root.artWallMs > 0 && root.presenting && root.cyclePresented) {
+    if (root.artWallMs > 0 && root.presenting && (root.volumeOn || root.cyclePresented)) {
       var step = now - root.artWallMs
       if (step > 0) {
         root.artClock += step
@@ -90,6 +88,7 @@ Item {
   // Surfaces bump this when a new result should play, including a repeat of
   // the same state string. PAM time is not part of the cycle.
   property int playbackEpoch: 0
+  property int cycleEpoch: 0
   // The lock bumps this when the surface must commit a new buffer after resume.
   property int presentEpoch: 0
   property bool resultLatched: false
@@ -100,9 +99,10 @@ Item {
   signal scanShown()
   property bool scanShownLatched: false
 
-  // The 2D context is dropped across suspend. A swap while it is gone is
-  // not a frame of this card.
-  readonly property bool presenting: root.shown && root.canvas !== null && root.canvas.available
+  // A volume presents directly on the scene graph. A legacy card needs
+  // the 2D context, which can be dropped across suspend.
+  readonly property bool volumeOn: scan.available
+  readonly property bool presenting: root.shown && (root.volumeOn || (root.canvas !== null && root.canvas.available))
   // Shown to the user, whatever state its layers are in. A layer rebuild
   // interrupts presenting but not this.
   readonly property bool shown: root.active && root.painting && root.visible
@@ -135,7 +135,7 @@ Item {
       root.frameKey = key
       var started = Date.now()
       root.advanceArt(started)
-      root.frameOps = FaceChrome.frame(side, root.cardState, root.artClock, root.artElapsed)
+      root.frameOps = FaceChrome.frame(side, root.cardState, Style.reduceMotion ? 310 : root.artClock, Style.reduceMotion ? root.holdMs : root.artElapsed)
       root.frameCostMs = Date.now() - started
       root.dispatchJsMs += root.frameCostMs
       if (root.showing) Probe.note(root.showing.frame, root.frameCostMs)
@@ -282,6 +282,7 @@ Item {
   }
 
   function repaint() {
+    if (root.volumeOn) return
     if (!root.requestLayer(root.canvas)) return
     // A frame is due. Whichever layer paints first makes it.
     root.frameDue = true
@@ -295,12 +296,23 @@ Item {
     if (root.resultLatched || !Playback.isHeldState(root.cardState)) return
     root.resultLatched = true
     console.log("face hold played", root.cardState, "by", why, "surface", root.surface || "-", "swaps", root.presentedSwaps,
-      "ticks", root.animationTicks, "elapsed", Math.round(root.elapsed), "kicks", root.stallKicks)
+      "ticks", root.animationTicks, "elapsed", Math.round(root.elapsed), "kicks", root.stallKicks,
+      "artStartMs", Math.round(root.artClock - root.artElapsed))
     root.resultPlayed()
   }
 
+  // Polkit can publish the epoch before the new state in the same turn.
+  // Restarting the old scan here would zero the pose clock at the verdict.
+  // State changes apply immediately. Only replay an epoch left unhandled
+  // after the bindings settle (e.g. resuming a scan after suspend).
+  function replayIfNeeded() {
+    if (root.cycleEpoch !== root.playbackEpoch) root.beginCycle()
+  }
+
   function beginCycle() {
+    cycleEpoch = playbackEpoch
     elapsed = 0
+    if (root.volumeOn && root.cardState === "scanning") artClock = 0
     artElapsed = 0
     artWallMs = Date.now()
     lastSwapMs = 0
@@ -323,10 +335,11 @@ Item {
     root.lastSwapMs = now
     root.advanceArt(now)
     root.cyclePresented = true
+    if (root.volumeOn && root.showing) root.showing.paints++
     root.noteProbeSwap(now)
     var next = Playback.creditSwap(root.elapsed, gap, true)
     if (next !== root.elapsed) root.elapsed = next
-    root.repaint()
+    if (!root.volumeOn && !Style.reduceMotion) root.repaint()
     if (Playback.resultComplete(root.cardState, root.elapsed, root.holdMs)) root.finishResult("frames")
     if (root.cardState === "scanning" && !root.scanShownLatched && root.elapsed >= FaceChrome.scanMs()) {
       root.scanShownLatched = true
@@ -355,8 +368,9 @@ Item {
     onTriggered: root.finishResult("stall ceiling")
   }
 
+  onVolumeOnChanged: if (root.volumeOn && root.shown) root.glassLit = true
   onCardStateChanged: beginCycle()
-  onPlaybackEpochChanged: beginCycle()
+  onPlaybackEpochChanged: Qt.callLater(root.replayIfNeeded)
   onPresentEpochChanged: root.repaint()
   onPresentingChanged: {
     root.lastSwapMs = 0
@@ -368,9 +382,11 @@ Item {
   property bool glassLit: false
 
   onShownChanged: {
-    if (!root.shown) root.glassLit = false
     if (root.shown) root.beginShowing()
-    else root.endShowing()
+    else {
+      root.glassLit = false
+      root.endShowing()
+    }
   }
   Component.onCompleted: if (root.shown) root.beginShowing()
   Component.onDestruction: root.endShowing()
@@ -429,10 +445,14 @@ Item {
   function beginShowing() {
     if (root.showing) return
     root.lastKickMs = 0
+    if (root.volumeOn) {
+      root.glassLit = true
+      if (root.cardState === "scanning") root.artClock = 0
+    }
     root.resetQuality()
     root.showing = Probe.newShowing(Date.now(), root.qualityLevel)
     console.log("face card shown:", root.surface || "-", "quality level", root.qualityLevel,
-      "scene graph api", root.GraphicsInfo.api, "bloom", root.glowOn ? "gpu" : "off",
+      "renderer", root.volumeOn ? "volume" : "canvas", "scene graph api", root.GraphicsInfo.api, "bloom", root.glowOn ? "gpu" : "off",
       "backdrop", String(root.backdrop), root.darkSurface ? "dark" : "light")
     root.probeEvent(root.cardState)
   }
@@ -460,10 +480,17 @@ Item {
   // they run while the lock surface is still showing its pre-suspend buffer.
   FrameAnimation {
     running: root.active && root.painting && root.visible
+      && (!Style.reduceMotion || root.holding || !root.cyclePresented)
     onTriggered: {
       root.animationTicks += 1
       if (root.showing) root.showing.ticks += 1
-      root.repaint()
+      if (root.volumeOn) {
+        // Keep the next frame requested even at t=0 or on a still result.
+        root.advanceArt(Date.now())
+        if (Style.reduceMotion && root.hostWindow) root.hostWindow.update()
+      } else {
+        root.repaint()
+      }
       root.kickIfStalled()
     }
   }
@@ -504,13 +531,24 @@ Item {
   // laid under the sharp strokes. Every item here is host-owned; the plugin
   // only chose numbers.
   readonly property real glowScale: 0.5 * root.qualityLevels[root.qualityLevel].sharp
-  readonly property bool glowOn: root.painting && root.glowEnabled && root.gpuEffects
+  readonly property bool glowOn: !root.volumeOn && root.painting && root.glowEnabled && root.gpuEffects
+
+  FaceVolume {
+    id: scan
+    anchors.fill: parent
+    visible: root.volumeOn && root.painting
+    accent: root.accent
+    errorColor: root.errorColor
+    seconds: Style.reduceMotion ? .31 : root.artClock / 1000
+    result: (root.cardState === "recognized" ? 1 : root.cardState === "notRecognized" ? -1 : 0)
+      * (Style.reduceMotion ? .70 : root.artElapsed / 1000)
+  }
 
   // The glass: the panel colour, a faint sheen toward the top, and an edge
   // in the panel's own accent-tinted tone.
   Rectangle {
     anchors.fill: parent
-    visible: root.glass && root.painting
+    visible: !root.volumeOn && root.glass && root.painting
     opacity: root.glassLit ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic } }
     radius: Math.round(root.side * 0.045)
@@ -600,7 +638,7 @@ Item {
   }
 
   Repeater {
-    model: [root.layerKey]
+    model: root.volumeOn ? [] : [root.layerKey]
     delegate: Canvas {
       id: sharpLayer
       width: Math.max(1, Math.round(root.side * root.sharpScale))

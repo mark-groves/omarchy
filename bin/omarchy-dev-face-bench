@@ -23,7 +23,8 @@ Usage:
 
 Run the shell's face card offscreen (Qt's OpenGL scene graph, no display, no
 camera) against a face plugin's frame module, loaded through the shell's own
-FaceChrome. For each quality level it reports:
+FaceChrome. Volume plugins report native pixels and swap timing. For each
+quality level of a canvas plugin it reports:
 - frame():  the plugin's JS per frame on the GUI thread
 - replay:   the host painter's JS per frame (sharp layer, glow layer)
 - raster:   the canvas thread's time to land a frame, alone and in the card
@@ -147,6 +148,10 @@ if (( status != 0 )) || ! grep -q "RESULT done" "$log"; then
   tail -n 20 "$log" >&2
   KEEP=true
   exit 1
+fi
+
+if grep -q '^volume phase=' <<<"$results"; then
+  exit 0
 fi
 
 # One row per level. GUI ms is frame() plus both layers' replay per frame, as

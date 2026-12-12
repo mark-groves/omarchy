@@ -1,10 +1,11 @@
 pragma Singleton
 import QtQuick
 import Quickshell.Io
+import qs.Commons
 
-// Loads a third-party face chrome plugin's paint module and exposes it as two
-// pure functions. One instance serves every face-scan surface, so polkit and
-// the lock screen paint the same card from the same module.
+// Load the paint module once for polkit and lock. A volume module supplies
+// timing and a local texture. The shell owns all rendering code. The value
+// API below also handles plugins that return paths for the canvas.
 //
 // The plugin is handed nothing. Not an Item, not a window, not a drawing
 // context, not a QtObject belonging to the shell, not even the theme. It
@@ -27,6 +28,13 @@ QtObject {
 
   // file:// URL of the plugin's entry point, resolved by the host registry.
   property string sourceUrl: ""
+
+  // A module can opt in to the host's volume renderer with a number.
+  // Only a fixed local sibling is sampled. Never resolve a plugin shader,
+  // QML file or arbitrary URL on a credential surface.
+  readonly property string volumeUrl: api && api.volumeVersion === 1 && sourceUrl.startsWith("file://")
+    ? sourceUrl.substring(0, sourceUrl.lastIndexOf("/") + 1) + "volume.png" : ""
+  property int volumeMode: 0
 
   // Logical side of the face card on every surface (lock and polkit), before
   // Style.space scaling.
@@ -65,8 +73,8 @@ QtObject {
   // Discovery matches PolkitModel.resolveChromeSlot("face"): an enabled
   // third-party plugin with a `polkitFace` entry, whatever its kinds, lowest
   // id wins. The registry is only read here, never retained.
-  function urlFromRegistry(registry) {
-    if (!registry || !registry.installedPlugins) return ""
+  function slotFromRegistry(registry) {
+    if (!registry || !registry.installedPlugins) return null
     var plugins = registry.installedPlugins
     var eligible = []
     var id
@@ -81,22 +89,31 @@ QtObject {
       if (!url) continue
       eligible.push({ id: id, url: url })
     }
-    if (!eligible.length) return ""
+    if (!eligible.length) return null
     eligible.sort(function(a, b) {
       if (a.id < b.id) return -1
       if (a.id > b.id) return 1
       return 0
     })
-    return eligible[0].url
+    return eligible[0]
+  }
+
+  function urlFromRegistry(registry) {
+    var slot = root.slotFromRegistry(registry)
+    return slot ? slot.url : ""
   }
 
   // Point the shared loader at the installed face chrome plugin. The shell
   // calls this as the registry changes, so the lock does not wait for a polkit
   // prompt to have resolved a slot.
   function bindFromRegistry(registry) {
-    var url = root.urlFromRegistry(registry)
-    if (url === root.sourceUrl) return
-    root.sourceUrl = url
+    var slot = root.slotFromRegistry(registry)
+    var config = slot && registry.shellConfigProvider ? registry.shellConfigProvider() : null
+    var entries = config && Array.isArray(config.plugins) ? config.plugins : []
+    var entry = entries.find(e => e && e.id === slot.id)
+    var style = entry && entry.style
+    root.volumeMode = style === "radar" ? 1 : style === "holo" ? 2 : 0
+    root.sourceUrl = slot ? slot.url : ""
   }
 
   function pathFor(url) {
@@ -127,6 +144,7 @@ QtObject {
       // qmllint disable literal-constructor
       var factory = new Function(
         src + "\nreturn { frame: typeof frame === 'function' ? frame : null,"
+        + " volumeVersion: typeof volumeVersion === 'number' ? volumeVersion : 0,"
         + " holdMs: typeof holdMs === 'function' ? holdMs : null,"
         + " scanMs: typeof scanMs === 'function' ? scanMs : null,"
         + " resultMs: typeof resultMs === 'function' ? resultMs : null };")
@@ -179,7 +197,7 @@ QtObject {
   // match never cuts into a card that is still drawing itself on. Clamped like holdMs; a
   // plugin without it gets no minimum.
   function scanMs() {
-    if (!root.api || !root.api.scanMs) return 0
+    if (!root.api || !root.api.scanMs || Style.reduceMotion) return 0
     var ms = 0
     try {
       ms = Number(root.api.scanMs())

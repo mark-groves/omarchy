@@ -99,6 +99,9 @@ Item {
   onFaceCardRevealedChanged: if (faceCardRevealed) faceCardEnter.restart()
   onFaceCardPaintingChanged: {
     if (faceCardPainting) {
+      // A ready volume draws on this very frame. Only a threaded canvas
+      // has to wait for a first raster before starting the entrance.
+      if (faceIndicator.volumeOn) faceCardRevealed = true
       if (!faceCardLeaving) return
       // Asked for again while it was fading out: it comes back from there.
       faceCardLeaving = false
@@ -194,94 +197,6 @@ Item {
     font.pixelSize: root.passwordDotFontSize
     font.letterSpacing: root.passwordDotLetterSpacing
     text: "●".repeat(passwordInput.text.length)
-  }
-
-  // One caption line under the face card. Its slot is one line of its font
-  // high whatever it says, so no change of words can move the card. New
-  // words fade in over the old, which leave in half the time so the two
-  // never read at once (motion.md).
-  component FaceCaption: Item {
-    id: caption
-
-    property string text: ""
-    property color color: "white"
-    property font font
-    property real lineOpacity: 1
-    // Off while the card is not on screen, so a new showing starts on its
-    // own words instead of fading in from the last ones.
-    property bool animate: true
-
-    // Two lines take turns; the front one shows the current words.
-    property bool frontIsA: true
-    property string textA: ""
-    property string textB: ""
-    property color colorA: "white"
-    property color colorB: "white"
-
-    function settle() {
-      var shownText = frontIsA ? textA : textB
-      var shownColor = frontIsA ? colorA : colorB
-      if (shownText === text && Qt.colorEqual(shownColor, color)) return
-      if (frontIsA) {
-        textB = text
-        colorB = color
-      } else {
-        textA = text
-        colorA = color
-      }
-      frontIsA = !frontIsA
-    }
-
-    height: Math.ceil(lineMetrics.height)
-
-    // A state changes the words and their colour together: one swap for both.
-    onTextChanged: Qt.callLater(caption.settle)
-    onColorChanged: Qt.callLater(caption.settle)
-    Component.onCompleted: {
-      textA = text
-      colorA = color
-    }
-
-    FontMetrics {
-      id: lineMetrics
-      font: caption.font
-    }
-
-    Text {
-      anchors.top: parent.top
-      anchors.horizontalCenter: parent.horizontalCenter
-      textFormat: Text.PlainText
-      text: caption.textA
-      color: caption.colorA
-      font: caption.font
-      opacity: caption.frontIsA ? caption.lineOpacity : 0
-      Behavior on opacity {
-        id: fadeA
-        enabled: caption.animate
-        OpacityAnimator {
-          duration: Style.duration(fadeA.targetValue > 0 ? 180 : 90)
-          easing.type: Easing.OutCubic
-        }
-      }
-    }
-
-    Text {
-      anchors.top: parent.top
-      anchors.horizontalCenter: parent.horizontalCenter
-      textFormat: Text.PlainText
-      text: caption.textB
-      color: caption.colorB
-      font: caption.font
-      opacity: caption.frontIsA ? 0 : caption.lineOpacity
-      Behavior on opacity {
-        id: fadeB
-        enabled: caption.animate
-        OpacityAnimator {
-          duration: Style.duration(fadeB.targetValue > 0 ? 180 : 90)
-          easing.type: Easing.OutCubic
-        }
-      }
-    }
   }
 
   Rectangle {
