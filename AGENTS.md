@@ -105,6 +105,7 @@ The experience should be the same on every platform. When a package or feature i
 
 - Commits should be atomic: include only one coherent change or fix, and do not mix unrelated work.
 - Commit messages should be succinct and describe the change being made.
+- Use Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `ci:`, etc.) for fork commits and PR titles (replayed upstream cherry-picks keep their original upstream commit messages), and matching conventional branch names (e.g., `feat/...`, `fix/...`, `chore/...`) without agent-specific prefixes.
 
 # Pull Requests
 
@@ -114,7 +115,7 @@ Pull requests go to this fork (`mark-groves/omarchy`), never upstream. `.github/
 - The bottom of every stack targets `quattro`. Each layer targets the layer below it.
 - Every pull request, each stack layer included, changes at most 40 files against the branch it targets. Over that, split it into more layers.
 - Merge a stack from GitHub's stack merge, bottom up. Never merge a layer into `quattro` by hand.
-- Upstream changes arrive only through a sync branch (`cursor/upstream-changes-pr-*`), one open at a time, targeting `quattro`. A topic or layer must not carry upstream commits; stack it on the open sync when it needs them.
+- Upstream changes arrive only through a sync branch (`chore/upstream-sync-*`), one open at a time, targeting `quattro`. A topic or layer must not carry upstream commits; stack it on the open sync when it needs them.
 
 # Helper Commands
 

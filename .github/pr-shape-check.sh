@@ -19,7 +19,7 @@ fail() {
 
 is_sync_ref() {
   local ref=$1
-  [[ $ref == cursor/upstream-changes-pr-* || $ref == cursor/fork-upstream-updates-* || $ref == "i18n-sync" ]]
+  [[ $ref == chore/upstream-sync-* || $ref == "i18n-sync" ]]
 }
 
 ensure_commit() {
@@ -98,10 +98,7 @@ if is_sync_ref "$PR_HEAD_REF"; then
     sync_heads=$(jq -r --arg n "$PR_NUMBER" '
       .[]
       | select((.number | tostring) != $n)
-      | select(
-          (.headRefName | startswith("cursor/upstream-changes-pr-"))
-          or (.headRefName | startswith("cursor/fork-upstream-updates-"))
-        )
+      | select(.headRefName | startswith("chore/upstream-sync-"))
       | "#\(.number) \(.headRefName) -> \(.baseRefName)"
     ' <<<"$open_json")
     if [[ -n $sync_heads ]]; then
@@ -157,7 +154,7 @@ if (( ${#shared[@]} > 0 )); then
   upstream_count=$(git rev-list --count "${shared[@]}" "^${BASE_SHA}")
 fi
 if (( upstream_count > 0 )); then
-  fail "This pull request carries ${upstream_count} upstream commits that ${PR_BASE_REF} does not have. Upstream changes arrive only through a sync branch (cursor/upstream-changes-pr-*). Rebase onto ${PR_BASE_REF} without them, or stack this pull request on the open sync."
+  fail "This pull request carries ${upstream_count} upstream commits that ${PR_BASE_REF} does not have. Upstream changes arrive only through a sync branch (chore/upstream-sync-*). Rebase onto ${PR_BASE_REF} without them, or stack this pull request on the open sync."
 fi
 
 printf 'ok - %s into %s (%s files)\n' "$PR_HEAD_REF" "$PR_BASE_REF" "$file_count"
