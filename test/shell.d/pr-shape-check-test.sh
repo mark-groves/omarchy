@@ -34,7 +34,7 @@ commit_files() {
 commit_files 1 base
 git -C "$repo" checkout -q -b upstream
 commit_files 2 upstream-change
-git -C "$repo" checkout -q -b cursor/upstream-changes-pr-aaaa
+git -C "$repo" checkout -q -b chore/upstream-sync-aaaa
 git -C "$repo" checkout -q quattro
 
 reset_env() {
@@ -90,15 +90,15 @@ PR_BASE_REF=dev
 run_shape
 expect_fail "the translation sync still has to target quattro" "A sync targets quattro. Retarget this pull request to quattro."
 
-printf '%s\n' '[{"number":9,"headRefName":"cursor/upstream-changes-pr-aaaa","baseRefName":"quattro"}]' >"$scratch/open-sync.json"
+printf '%s\n' '[{"number":9,"headRefName":"chore/upstream-sync-aaaa","baseRefName":"quattro"}]' >"$scratch/open-sync.json"
 PR_BASE_REF=quattro
 PR_OPEN_JSON_FILE=$scratch/open-sync.json
 run_shape
 expect_pass "an open upstream sync does not block the translation sync"
 
-PR_HEAD_REF=cursor/upstream-changes-pr-bbbb
+PR_HEAD_REF=chore/upstream-sync-bbbb
 run_shape
-expect_fail "a second upstream sync names the open one" "#9 cursor/upstream-changes-pr-aaaa -> quattro"
+expect_fail "a second upstream sync names the open one" "#9 chore/upstream-sync-aaaa -> quattro"
 
 printf '%s\n' '[{"number":9,"headRefName":"i18n-sync","baseRefName":"quattro"}]' >"$scratch/open-i18n.json"
 PR_OPEN_JSON_FILE=$scratch/open-i18n.json
@@ -106,18 +106,25 @@ run_shape
 expect_pass "an open translation sync does not block an upstream sync"
 
 reset_env
-topic quattro cursor/fits-the-cap 40
-PR_HEAD_REF=cursor/fits-the-cap
+topic quattro feat/fits-the-cap 40
+PR_HEAD_REF=feat/fits-the-cap
 PR_BASE_REF=quattro
 run_shape
 expect_pass "a topic of 40 files passes"
 
 reset_env
-topic quattro cursor/oversized-topic 41
-PR_HEAD_REF=cursor/oversized-topic
+topic quattro feat/oversized-topic 41
+PR_HEAD_REF=feat/oversized-topic
 PR_BASE_REF=quattro
 run_shape
 expect_fail "a topic over 40 files fails with the stack message" "This pull request changes 41 files against quattro. The cap is 40 per pull request. Split it into a stack with gh stack"
+
+reset_env
+topic quattro cursor/upstream-changes-pr-legacy 41
+PR_HEAD_REF=cursor/upstream-changes-pr-legacy
+PR_BASE_REF=quattro
+run_shape
+expect_fail "legacy cursor/ sync prefix is no longer exempt from the file cap" "changes 41 files"
 
 reset_env
 topic quattro i18n-sync-extra 41
@@ -176,30 +183,30 @@ expect_fail "a base branch with no pull request under it fails" "the stack under
 
 # Upstream commits only arrive through a sync.
 reset_env
-git -C "$repo" checkout -q -b cursor/import-in-topic quattro
+git -C "$repo" checkout -q -b fix/import-in-topic quattro
 git -C "$repo" merge -q --no-ff upstream -m "Take upstream"
 commit_files 1 import-in-topic
 git -C "$repo" checkout -q quattro
-PR_HEAD_REF=cursor/import-in-topic
+PR_HEAD_REF=fix/import-in-topic
 PR_BASE_REF=quattro
-HEAD_SHA=$(git -C "$repo" rev-parse cursor/import-in-topic)
+HEAD_SHA=$(git -C "$repo" rev-parse fix/import-in-topic)
 BASE_SHA=$(git -C "$repo" rev-parse quattro)
 run_shape
 expect_fail "a topic carrying upstream commits fails" "carries 1 upstream commits that quattro does not have"
 
 reset_env
-topic cursor/upstream-changes-pr-aaaa cursor/on-the-sync 1
-printf '%s\n' '[{"number":9,"headRefName":"cursor/upstream-changes-pr-aaaa","baseRefName":"quattro"}]' >"$scratch/open-sync.json"
+topic chore/upstream-sync-aaaa feat/on-the-sync 1
+printf '%s\n' '[{"number":9,"headRefName":"chore/upstream-sync-aaaa","baseRefName":"quattro"}]' >"$scratch/open-sync.json"
 PR_OPEN_JSON_FILE=$scratch/open-sync.json
-PR_HEAD_REF=cursor/on-the-sync
-PR_BASE_REF=cursor/upstream-changes-pr-aaaa
+PR_HEAD_REF=feat/on-the-sync
+PR_BASE_REF=chore/upstream-sync-aaaa
 run_shape
 expect_pass "a layer stacked on the open sync passes the upstream check"
 
 git -C "$repo" merge -q --no-ff upstream -m "Merge sync"
 reset_env
-topic quattro cursor/after-the-sync 1
-PR_HEAD_REF=cursor/after-the-sync
+topic quattro feat/after-the-sync 1
+PR_HEAD_REF=feat/after-the-sync
 PR_BASE_REF=quattro
 run_shape
 expect_pass "a topic after the sync merged does not count upstream commits"
