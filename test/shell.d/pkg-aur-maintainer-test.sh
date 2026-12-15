@@ -19,6 +19,12 @@ cat >"$mock_path/pacman" <<'EOF'
 case $1 in
   -Qmq) cat "$TEST_TMP/installed" ;;
   -Qem) head -n1 "$TEST_TMP/installed" ;;
+  -Qmi)
+    while IFS= read -r pkg; do
+      [[ -n $pkg ]] || continue
+      printf 'Name            : %s\nPackager        : Unknown Packager\nInstall Reason  : Explicitly installed\nValidated By    : None\n\n' "$pkg"
+    done <"$TEST_TMP/installed"
+    ;;
   -Q) echo "$2 1-1" ;;
 esac
 EOF
