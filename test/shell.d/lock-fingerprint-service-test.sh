@@ -38,7 +38,9 @@ const state = {
   fingerprintLastNudgeMs: 0, fingerprintLastSettleMs: 0,
   fingerprintRetryTimer: timer(), fingerprintResumeTimer: timer(), idleBlankTimer: timer(),
   wakeProcess: { running: false }, blankProcess: { running: false }, fingerprintPam: { active: false },
-  isIdle: true
+  isIdle: true,
+  sleepResumeWatch: timer(), cancelFaceRequest() {}, rearmLockPresentation() {},
+  laptopClosed: false, faceAuthenticating: false, faceHolding: false
 }
 state.root = state
 state.lockIdleMonitor = {
@@ -49,7 +51,7 @@ state.idleBlankTimer.idleMs = Number(blankTimer.match(/idleMs: (\d+)/)[1])
 state.idleBlankTimer.resumeMs = Number(blankTimer.match(/resumeMs: (\d+)/)[1])
 state.resumeMs = state.idleBlankTimer.resumeMs
 const context = vm.createContext(state)
-for (const name of ['armBlankTimer', 'armFingerprintRetry', 'pauseFingerprint', 'resumeFingerprint', 'nudgeFingerprint', 'runWake', 'runBlank']) {
+for (const name of ['armBlankTimer', 'armFingerprintRetry', 'pauseFingerprint', 'resumeFingerprint', 'nudgeFingerprint', 'requestWake', 'runWake', 'runBlank']) {
   const marker = 'function ' + name + '('
   const start = qml.indexOf(marker)
   const signature = qml.slice(start, qml.indexOf('{', start))
