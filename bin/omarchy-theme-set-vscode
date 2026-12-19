@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# omarchy:summary=Sync Omarchy theme to VS Code and VSCodium
+# omarchy:summary=Sync Omarchy theme to VS Code, VSCodium, and Grok Build
 # omarchy:hidden=true
 
 VS_CODE_THEME_DESCRIPTOR="$HOME/.local/state/omarchy/current/theme/vscode.json"
@@ -199,5 +199,6 @@ fi
 if ! omarchy-toggle-enabled skip-codium-theme-changes; then
   set_theme "codium" "$HOME/.config/VSCodium/User/settings.json" "$HOME/.vscode-oss/extensions"
 fi
-# This fork does not theme Cursor. /usr/bin/cursor is the GUI launcher, so
-# calling set_theme would open extra editor windows on every vscode.json theme.
+if ! omarchy-toggle-enabled skip-cursor-theme-changes; then
+  set_theme "/usr/bin/cursor" "$HOME/.config/Cursor/User/settings.json" "$HOME/.cursor/extensions"
+fi

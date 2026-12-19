@@ -12,52 +12,21 @@ mkdir -p "$tmp_dir/bin" "$tmp_dir/state"
 cat >"$tmp_dir/bin/powerprofilesctl" <<'EOF'
 #!/bin/bash
 
-if [[ $1 == "get" ]]; then
+if [[ $1 == "list" ]]; then
+  printf '  power-saver:\n* balanced:\n  performance:\n'
+elif [[ $1 == "set" ]]; then
+  [[ ${POWERPROFILES_SET_FAIL:-0} == "0" ]] || exit 1
+  printf '%s\n' "$2" >>"$POWERPROFILES_LOG"
+elif [[ $1 == "get" ]]; then
   # Each call reports the next profile in the queue
   head -n 1 "$POWERPROFILES_QUEUE"
   sed -i 1d "$POWERPROFILES_QUEUE"
-  exit 0
 fi
-
-echo "powerprofilesctl must not run: $*" >&2
-exit 1
 EOF
 chmod +x "$tmp_dir/bin/powerprofilesctl"
 
 cat >"$tmp_dir/bin/busctl" <<'EOF'
 #!/bin/bash
-
-if [[ $1 == --json=short && $2 == get-property && $6 == Profiles ]]; then
-  if [[ ${POWERPROFILES_EMPTY:-0} == "1" ]]; then
-    exit 0
-  fi
-  printf '%s\n' '{"type":"aa{sv}","data":[{"Profile":{"type":"s","data":"power-saver"}},{"Profile":{"type":"s","data":"balanced"}},{"Profile":{"type":"s","data":"performance"}}]}'
-  exit 0
-fi
-
-if [[ $1 == --json=short && $2 == get-property && $6 == ActiveProfile ]]; then
-  active="balanced"
-  if [[ -n ${POWERPROFILES_ACTIVE:-} && -f $POWERPROFILES_ACTIVE ]]; then
-    active=$(<"$POWERPROFILES_ACTIVE")
-  fi
-  printf '{"type":"s","data":"%s"}\n' "$active"
-  exit 0
-fi
-
-if [[ $1 == set-property && $5 == ActiveProfile ]]; then
-  [[ ${POWERPROFILES_SET_FAIL:-0} == "0" ]] || exit 1
-  if [[ -n ${POWERPROFILES_SET_ENTERED:-} && ! -e $POWERPROFILES_SET_ENTERED ]]; then
-    touch "$POWERPROFILES_SET_ENTERED"
-    while [[ -e $POWERPROFILES_SET_ENTERED && ! -e $POWERPROFILES_SET_RELEASE ]]; do
-      sleep 0.01
-    done
-  fi
-  if [[ -n ${POWERPROFILES_ACTIVE:-} ]]; then
-    printf '%s\n' "$7" >"$POWERPROFILES_ACTIVE"
-  fi
-  printf '%s\n' "$7" >>"$POWERPROFILES_LOG"
-  exit 0
-fi
 
 if [[ ${ON_BATTERY:-0} == "1" || -e $OMARCHY_POWERPROFILES_STATE_DIR/on-battery ]]; then
   echo "b true"
@@ -119,14 +88,32 @@ EOF
 cat >"$tmp_dir/bin/powerprofilesctl" <<'EOF'
 #!/bin/bash
 
-if [[ $1 == "get" ]]; then
+active=$(<"$POWERPROFILES_ACTIVE")
+if [[ $1 == "list" ]]; then
+  if [[ ${POWERPROFILES_EMPTY:-0} == "1" ]]; then
+    exit 0
+  fi
+  for p in performance balanced power-saver; do
+    if [[ $p == "$active" ]]; then
+      printf '* %s:\n' "$p"
+    else
+      printf '  %s:\n' "$p"
+    fi
+  done
+elif [[ $1 == "set" ]]; then
+  [[ ${POWERPROFILES_SET_FAIL:-0} == "0" ]] || exit 1
+  if [[ -n ${POWERPROFILES_SET_ENTERED:-} && ! -e $POWERPROFILES_SET_ENTERED ]]; then
+    touch "$POWERPROFILES_SET_ENTERED"
+    while [[ -e $POWERPROFILES_SET_ENTERED && ! -e $POWERPROFILES_SET_RELEASE ]]; do
+      sleep 0.01
+    done
+  fi
+  printf '%s\n' "$2" >"$POWERPROFILES_ACTIVE"
+  printf '%s\n' "$2" >>"$POWERPROFILES_LOG"
+elif [[ $1 == "get" ]]; then
   head -n 1 "$POWERPROFILES_QUEUE"
   sed -i 1d "$POWERPROFILES_QUEUE"
-  exit 0
 fi
-
-echo "powerprofilesctl must not run: $*" >&2
-exit 1
 EOF
 chmod +x "$tmp_dir/bin/omarchy-osd" "$tmp_dir/bin/omarchy-shell" "$tmp_dir/bin/powerprofilesctl"
 

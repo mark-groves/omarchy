@@ -70,7 +70,3 @@ xpadneo
 
 # Microsoft Surface
 linux-firmware-marvell
-
-# Stock kernel for the ISO. linux-omarchy is already in the image; these stay so a machine that does not boot it can still install them offline.
-linux
-linux-headers
