@@ -55,7 +55,7 @@
   "agents.helpScanFailed": "فشل فحص استخدام %1",
   "agents.helpSignInExpired": "انتهى تسجيل دخول %1 المحفوظ. شغّل %1 لتجديده.",
   "agents.helpStartOrRunToSignIn": "شغّل %1، أو نفّذ %2، لتسجيل الدخول.",
-  "agents.hideProvider": "إزالة %1 من اللوحة",
+  "agents.helpStartToSeeLimits": "شغّل %1 لعرض حدوده؛ لا حاجة لتسجيل الدخول مجددًا.",
   "agents.hideProviderConfirm": "إخفاء %1 من اللوحة؟ ستُحفظ بيانات الاعتماد وتسجيل الدخول.",
   "agents.installingMeter": "جارٍ التثبيت",
   "agents.isDefault": "وكيلك الافتراضي",

@@ -85,7 +85,7 @@ const resetAt = new Date(panelRoot.nowMs + 1000).toISOString()
 const measured = { limits: [{ label: 'Session (5-hour)', percent: 0.78, resetsAt: resetAt }] }
 assertEqual(limitWindows(measured)[0].percent, 0.78, 'usage remains until the reset time')
 panelRoot.nowMs += 1000
-assertDeepEqual(limitWindows(measured), [{ title: 'Session', percent: 0, resetAt: '', elapsed: true }], 'usage resets at the deadline while the panel stays open')
+assertDeepEqual(limitWindows(measured), [{ title: 'Session', percent: 0, resetAt: '' }], 'usage resets at the deadline while the panel stays open')
 assertEqual(measured.limits[0].percent, 0.78, 'display reset leaves the measured record intact')
 
 // A model's weekly allowance rides under the Weekly row; one whose window has
@@ -366,7 +366,7 @@ assertDeepEqual([builtDiscrete[0].localModel.memory_gib, builtDiscrete[0].localM
 
 // Up and Down land on a line's last stop, so a model that isn't running
 // yet ends on Play, which Enter starts, rather than its mark.
-const lineStop = (launches, actions) => new Function('shownProviders', 'launches', 'localLineActions', fn('lineStop') + '\nreturn lineStop')([{}], () => launches, () => actions)(0)
+const lineStop = (launches, actions) => new Function('providers', 'launches', 'localLineActions', fn('lineStop') + '\nreturn lineStop')([{}], () => launches, () => actions)(0)
 assertEqual(lineStop(true, ['share', 'toggle']), 'providerLaunch', 'a running model lands on its terminal button')
 assertEqual(lineStop(false, ['update', 'toggle']), 'localToggle', 'a stopped model lands on its play button')
 assertEqual(lineStop(false, []), 'provider', 'a line with nothing to press lands on its mark')
@@ -516,7 +516,7 @@ const evalPanelState = new Function(
   'const hasIndexLocalModel = ' + propExpr('hasIndexLocalModel') + '\n' +
   'const blankSlate = ' + propExpr('blankSlate') + '\n' +
   'const indexShown = ' + propExpr('indexShown') + '\n' +
-  'const root = { addStage, blankSlate, indexShown, providers, shownProviders: providers }\n' +
+  'const root = { addStage, blankSlate, indexShown, providers }\n' +
   'return { blankSlate, addVisible: (' + addViewVisibleExpr + '), sections: (' + sectionsModelExpr + ') }'
 )
 const evalPanelView = ({ addStage = '', enabledProviders = [], anySignedIn = false, localModels = {}, localModelLines = [], settingUpLocal = '', added = [], providers = [] }) => {
@@ -744,7 +744,6 @@ const evalKeyNav = (opts) => {
     needsSignIn: () => false,
     localLogsShown: () => false
   }, opts)
-  if (!Object.prototype.hasOwnProperty.call(opts, 'shownProviders')) ctx.shownProviders = ctx.providers
   const navSrc = [
     'function computeKeyRows() {' + keyRowsBody + '}',
     fn('lineStop'),

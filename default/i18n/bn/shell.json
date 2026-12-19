@@ -47,7 +47,7 @@
   "agents.helpScanFailed": "%1 ব্যবহার স্ক্যান ব্যর্থ হয়েছে",
   "agents.helpSignInExpired": "%1-এর সংরক্ষিত সাইন-ইনের মেয়াদ শেষ। রিফ্রেশ করতে %1 চালু করুন।",
   "agents.helpStartOrRunToSignIn": "সাইন-ইন করতে %1 চালু করুন, অথবা %2 চালান।",
-  "agents.hideProvider": "প্যানেল থেকে %1 সরান",
+  "agents.helpStartToSeeLimits": "এর সীমা দেখতে %1 চালু করুন; আবার সাইন-ইন করতে হবে না।",
   "agents.hideProviderConfirm": "প্যানেল থেকে %1 লুকাবেন? ক্রেডেনশিয়াল ও সাইন-ইন সংরক্ষিত থাকবে।",
   "agents.installingMeter": "ইনস্টল হচ্ছে",
   "agents.isDefault": "আপনার ডিফল্ট এজেন্ট",

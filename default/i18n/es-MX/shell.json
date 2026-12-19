@@ -49,7 +49,7 @@
   "agents.helpScanFailed": "Falló el análisis de uso de %1",
   "agents.helpSignInExpired": "La sesión guardada de %1 venció. Inicia %1 para renovarla.",
   "agents.helpStartOrRunToSignIn": "Inicia %1 o ejecuta %2 para iniciar sesión.",
-  "agents.hideProvider": "Ocultar %1 del panel",
+  "agents.helpStartToSeeLimits": "Inicia %1 para ver sus límites; no es necesario volver a iniciar sesión.",
   "agents.hideProviderConfirm": "¿Ocultar %1 del panel? Se conservarán las credenciales y la sesión.",
   "agents.installingMeter": "Instalando",
   "agents.isDefault": "Tu agente predeterminado",

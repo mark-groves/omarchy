@@ -45,7 +45,7 @@
   "agents.helpScanFailed": "Pemindaian penggunaan %1 gagal",
   "agents.helpSignInExpired": "Sesi masuk %1 yang tersimpan telah kedaluwarsa. Mulai %1 untuk memperbaruinya.",
   "agents.helpStartOrRunToSignIn": "Mulai %1, atau jalankan %2, untuk masuk.",
-  "agents.hideProvider": "Hapus %1 dari panel",
+  "agents.helpStartToSeeLimits": "Mulai %1 untuk melihat batasnya; tidak perlu masuk lagi.",
   "agents.hideProviderConfirm": "Sembunyikan %1 dari panel? Kredensial dan sesi masuk akan tetap disimpan.",
   "agents.installingMeter": "Menginstal",
   "agents.isDefault": "Agen default Anda",

@@ -47,7 +47,7 @@
   "agents.helpScanFailed": "اسکن مصرف %1 ناموفق بود",
   "agents.helpSignInExpired": "ورود ذخیره‌شدهٔ %1 منقضی شده است. برای تازه‌سازی، %1 را شروع کنید.",
   "agents.helpStartOrRunToSignIn": "برای ورود، %1 را شروع کنید یا %2 را اجرا کنید.",
-  "agents.hideProvider": "حذف %1 از پنل",
+  "agents.helpStartToSeeLimits": "برای مشاهدهٔ محدودیت‌ها %1 را شروع کنید؛ نیازی به ورود دوباره نیست.",
   "agents.hideProviderConfirm": "%1 از پنل پنهان شود؟ اعتبارنامه‌ها و ورود حفظ می‌شود.",
   "agents.installingMeter": "در حال نصب",
   "agents.isDefault": "عامل پیش‌فرض شما",

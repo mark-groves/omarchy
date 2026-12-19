@@ -45,7 +45,7 @@
   "agents.helpScanFailed": "%1 사용량 스캔 실패",
   "agents.helpSignInExpired": "%1의 저장된 로그인이 만료되었습니다. %1을 시작하여 갱신하세요.",
   "agents.helpStartOrRunToSignIn": "%1을 시작하거나 %2를 실행하여 로그인하세요.",
-  "agents.hideProvider": "패널에서 %1 제거",
+  "agents.helpStartToSeeLimits": "%1을 시작하여 한도를 확인하세요. 다시 로그인할 필요가 없습니다.",
   "agents.hideProviderConfirm": "패널에서 %1을 숨길까요? 자격 증명과 로그인은 유지됩니다.",
   "agents.installingMeter": "설치 중",
   "agents.isDefault": "기본 에이전트",

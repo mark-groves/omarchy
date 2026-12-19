@@ -36,7 +36,7 @@ Panel {
   property var deleteTarget: null
   function deleteSelected() {
     var i = providerIndexOfKey()
-    if (i >= 0 && removable(shownProviders[i])) deleteTarget = shownProviders[i]
+    if (i >= 0 && removable(providers[i])) deleteTarget = providers[i]
   }
 
   // What omarchy agent account remove takes to sign a line out: the
@@ -125,17 +125,6 @@ Panel {
     setProviderShown(target.providerId, false)
   }
 
-  // The hero's totals still read every enabled agent, including ones with
-  // only local history. Among the lines, a paused collector with nothing to
-  // read or do is left out, and a unified pool already drawn by another
-  // record is left out so it is never shown twice.
-  readonly property var shownProviders: {
-    var out = []
-    for (var i = 0; i < providers.length; i++)
-      if (!hasNothingToShow(providers[i])) out.push(providers[i])
-    return out
-  }
-
   // Hides an agent from the panel, or shows a hidden one again, as signing in
   // to it does. The sign-in commands ask for this through showAgent, so the
   // change is made here, one at a time, on the settings as they are now.
@@ -154,6 +143,7 @@ Panel {
   // Countdowns and "last updated" ages read this instead of Date.now() so the
   // panel keeps telling the truth while it sits open.
   property double nowMs: Date.now()
+
 
   // The keyboard walks everything on the page that does something, in
   // reading order, one row at a time: the hero's button, then each line's
@@ -181,29 +171,29 @@ Panel {
       if (pasteLinkShown) rows.push([{ kind: "pasteCode", index: 0 }])
       if (addUrl !== "" && !addCheckingCode) rows.push([{ kind: "reopenSignIn", index: 0 }])
     } else if (addStage === "") {
-      for (var p = 0; p < shownProviders.length; p++) {
+      for (var p = 0; p < providers.length; p++) {
         // Every line is a stop, so Ctrl+Up/Down can move it: its terminal
         // button when it has a harness of its own, else its mark. A removable
         // line offers its delete button first (when makes aren't open), one
         // that doesn't hold the star offers it, and a lapsed sign-in follows.
         var line = []
-        if (removable(shownProviders[p]) && makesOpenIndex !== p)
+        if (removable(providers[p]) && makesOpenIndex !== p)
           line.push({ kind: "providerRemove", index: p })
-        if (defaultIdFor(shownProviders[p]) !== "" && !starred(shownProviders[p], shownProviders[p].account || null))
+        if (defaultIdFor(providers[p]) !== "" && !starred(providers[p], providers[p].account || null))
           line.push({ kind: "providerStar", index: p })
         var stop = lineStop(p)
-        var actions = localLineActions(shownProviders[p])
+        var actions = localLineActions(providers[p])
         for (var a = 0; a < actions.length; a++)
           if (localActionKinds[actions[a]] !== stop) line.push({ kind: localActionKinds[actions[a]], index: p })
         if (makesOpenIndex === p)
           for (var m = 0; m < starterPrompts.length; m++) line.push({ kind: "make:" + starterPrompts[m].kind, index: p })
-        else if (launches(shownProviders[p]))
+        else if (launches(providers[p]))
           line.push({ kind: "makeToggle", index: p })
-        if (desktopFor(shownProviders[p])) line.push({ kind: "providerDesktop", index: p })
+        if (desktopFor(providers[p])) line.push({ kind: "providerDesktop", index: p })
         line.push({ kind: stop, index: p })
         rows.push(line)
-        if (needsSignIn(shownProviders[p])) rows.push([{ kind: "providerSignin", index: p }])
-        if (localLogsShown(shownProviders[p])) rows.push([{ kind: "localLogs", index: p }])
+        if (needsSignIn(providers[p])) rows.push([{ kind: "providerSignin", index: p }])
+        if (localLogsShown(providers[p])) rows.push([{ kind: "localLogs", index: p }])
       }
       if (starterShown) {
         for (var j = 0; j < starterPrompts.length; j += starterColumns) {
@@ -247,8 +237,8 @@ Panel {
   // A line's last stop, where Up and Down land: its terminal button, or for
   // a local model that isn't running yet, its play button, else its mark.
   function lineStop(p) {
-    if (launches(shownProviders[p])) return "providerLaunch"
-    return localLineActions(shownProviders[p]).indexOf("toggle") >= 0 ? "localToggle" : "provider"
+    if (launches(providers[p])) return "providerLaunch"
+    return localLineActions(providers[p]).indexOf("toggle") >= 0 ? "localToggle" : "provider"
   }
 
   // The first arrow only shows where the cursor is, as in the other panels.
@@ -296,9 +286,9 @@ Panel {
     if (dragIndex >= 0) return
     var from = providerIndexOfKey()
     if (from < 0) return
-    var to = clamp(from + dy, 0, shownProviders.length - 1)
+    var to = clamp(from + dy, 0, providers.length - 1)
     if (to === from) return
-    usage.moveProvider(usage.lineId(shownProviders[from]), providers.indexOf(shownProviders[to]))
+    usage.moveProvider(usage.lineId(providers[from]), to)
     Qt.callLater(function() { pointAtProvider(to) })
   }
 
@@ -321,7 +311,7 @@ Panel {
     rowPitches = pitches
     // Keep the same model object so grabbing does not rebuild the delegates.
     dragProviders = providers
-    dragProviderId = usage.lineId(shownProviders[index])
+    dragProviderId = usage.lineId(providers[index])
     dragPressY = y
     dragOffset = 0
     dragTarget = index
@@ -331,9 +321,8 @@ Panel {
   function dragProviderOver(y) {
     if (dragIndex < 0 || settling) return
     dragOffset = y - dragPressY
-    var rows = typeof shownProviders !== "undefined" ? shownProviders : providers
     dragTarget = Reorder.dragTargetFor(dragIndex, dragOffset, rowPitches[dragIndex],
-                                      dragTarget, rows.length, rowPitches)
+                                      dragTarget, providers.length, rowPitches)
   }
 
   function resetProviderDrag() {
@@ -352,10 +341,7 @@ Panel {
     var moved = dragIndex >= 0 && to !== dragIndex
     // Disable slot motion before replacing the model: it already matches the preview.
     dragIndex = -1
-    if (moved) {
-      var rows = typeof shownProviders !== "undefined" ? shownProviders : providers
-      usage.moveProvider(id, providers.indexOf(rows[to]))
-    }
+    if (moved) usage.moveProvider(id, to)
     resetProviderDrag()
     if (moved) Qt.callLater(function() { pointAtProvider(to) })
   }
@@ -1382,18 +1368,18 @@ Panel {
     else if (target.kind === "ownModel") chooseOwnModel(target.index)
     else if (target.kind === "pasteCode") openPasteField()
     else if (target.kind === "reopenSignIn") reopenSignIn()
-    else if (target.kind === "providerLaunch") runLine(shownProviders[target.index])
-    else if (target.kind === "providerStar") makeDefault(shownProviders[target.index], shownProviders[target.index].account || null)
+    else if (target.kind === "providerLaunch") runLine(providers[target.index])
+    else if (target.kind === "providerStar") makeDefault(providers[target.index], providers[target.index].account || null)
     else if (target.kind === "providerRemove") deleteSelected()
     else if (target.kind === "makeToggle") openMakes(target.index)
-    else if (target.kind === "providerDesktop") launchDesktop(shownProviders[target.index])
-    else if (target.kind.indexOf("make:") === 0) runLine(shownProviders[target.index], target.kind.slice(5))
+    else if (target.kind === "providerDesktop") launchDesktop(providers[target.index])
+    else if (target.kind.indexOf("make:") === 0) runLine(providers[target.index], target.kind.slice(5))
     else if (target.kind === "starter") startPrompt(starterPrompts[target.index].kind)
-    else if (target.kind === "providerSignin") signInAgain(shownProviders[target.index], shownProviders[target.index].account || null)
-    else if (target.kind === "localUpdate") runLocalAction(shownProviders[target.index].localModel, "update")
-    else if (target.kind === "localShare") runLocalAction(shownProviders[target.index].localModel, "share")
-    else if (target.kind === "localToggle") runLocalAction(shownProviders[target.index].localModel, "toggle")
-    else if (target.kind === "localLogs") showLocalLogs(localModelState(shownProviders[target.index].localModel))
+    else if (target.kind === "providerSignin") signInAgain(providers[target.index], providers[target.index].account || null)
+    else if (target.kind === "localUpdate") runLocalAction(providers[target.index].localModel, "update")
+    else if (target.kind === "localShare") runLocalAction(providers[target.index].localModel, "share")
+    else if (target.kind === "localToggle") runLocalAction(providers[target.index].localModel, "toggle")
+    else if (target.kind === "localLogs") showLocalLogs(localModelState(providers[target.index].localModel))
   }
 
   // The cursor's place on a line: its terminal button, or its mark.
@@ -1465,96 +1451,6 @@ Panel {
     var stale = item.limitsStale === true || item.stale === true
     if (status === "" && !(stale && String(item.authHelpText || "") !== "")) return ""
     return helpDisplayText(item.authHelpText) || statusDisplayText(status)
-  }
-
-  function pausedWithoutLimits(item) {
-    return !!item && item.usageStatusText === "Limits paused" && limitWindows(item).length === 0
-  }
-
-  // A shown record that pays for this agent too, with a pool of its own to
-  // draw: the unified X subscription lives on one record (Cursor's, when it
-  // has one), and Grok's own is the same pool.
-  function poolCovering(p) {
-    for (var i = 0; i < providers.length; i++) {
-      var q = providers[i]
-      if (q.providerId === p.providerId || q.ready !== true || limitWindows(q).length === 0) continue
-      var list = q.coverage || []
-      for (var j = 0; j < list.length; j++)
-        if (list[j].id === p.providerId) return q
-    }
-    return null
-  }
-
-  // A section with no limits to draw and nothing to act on has no reason to be
-  // on the page. That is only ever a collector's own verdict, "Limits paused"
-  // with no help text: an agent with no status yet is still loading, and one
-  // that says anything else (a lapsed sign-in, an unreachable endpoint, a
-  // line of help like "Start Claude Code to refresh it") has something to
-  // report. A balance, or several accounts each with limits of their own,
-  // also count as something to show. A record that says it is on the unified
-  // plan always has something to show, "Usage unavailable" at the least, since
-  // its pool is a real allowance; the exception is the same pool already
-  // drawn by another record that covers it, so it is never shown twice.
-  function hasNothingToShow(p) {
-    if (!p || p.localModel) return false
-    if (p.unified === true) return !!poolCovering(p)
-    return pausedWithoutLimits(p) && String(p.authHelpText || "") === "" && !p.balance
-  }
-
-  // The agents left off the page by hasNothingToShow(), so the page can say
-  // why they aren't there instead of leaving them looking lost.
-  readonly property var hiddenProviders: {
-    var out = []
-    for (var i = 0; i < providers.length; i++)
-      if (shownProviders.indexOf(providers[i]) < 0) out.push(providers[i])
-    return out
-  }
-
-  function coversProvider(covering, hidden) {
-    var list = covering && covering.coverage ? covering.coverage : []
-    for (var i = 0; i < list.length; i++)
-      if (list[i].id === hidden.providerId) return true
-    return false
-  }
-
-  // Hidden agents no shown subscription covers get a quiet footer line; a covered one is already named by the coverage marks.
-  function uncoveredHiddenText() {
-    var lines = []
-    for (var i = 0; i < hiddenProviders.length; i++) {
-      var covered = false
-      for (var j = 0; j < shownProviders.length && !covered; j++)
-        covered = coversProvider(shownProviders[j], hiddenProviders[i])
-      if (!covered) lines.push(Commons.I18n.t("agents.providerLimitsUnavailable").arg(hiddenProviders[i].providerName))
-    }
-    return lines.join("\n")
-  }
-
-  function weekTokens(p) {
-    var days = p && p.recentDays ? p.recentDays : []
-    var total = 0
-    for (var d = 0; d < days.length; d++) total += Number(days[d].messageCount || 0)
-    return total
-  }
-
-  // What one shared pool paid for this week: the covering record's own
-  // tokens plus those of every covered agent that has a record of its own,
-  // from the records the panel already has.
-  function coveredTokensText(covering) {
-    var list = covering && covering.coverage ? covering.coverage : []
-    var parts = []
-    var total = 0
-    for (var i = 0; i < list.length; i++) {
-      var source = list[i].id === covering.providerId ? covering : null
-      for (var j = 0; !source && j < providers.length; j++)
-        if (providers[j].providerId === list[i].id) source = providers[j]
-      var tokens = source ? weekTokens(source) : 0
-      if (tokens <= 0) continue
-      total += tokens
-      parts.push(list[i].name + " " + usage.formatTokenCount(tokens))
-    }
-    if (total <= 0) return ""
-    var text = Commons.I18n.tn("agents.tokensThisWeek", total).arg(usage.formatTokenCount(total))
-    return parts.length > 1 ? text + " \u00b7 " + parts.join(" \u00b7 ") : text
   }
 
   // Sign an account that's already here in again, following along in the
@@ -1708,31 +1604,14 @@ Panel {
   // and that beats reading it back out of the label: a model-scoped limit is
   // titled after its model, and a name like "Opus 5 (1M context)" would parse
   // as a one-minute window.
-  function limitWindow(label, percent, resetAt, title, extras) {
+  function limitWindow(label, percent, resetAt, title) {
     var reset = new Date(String(resetAt || "")).getTime()
     var expired = isFinite(reset) && reset <= root.nowMs
-    var window = {
+    return {
       title: String(title || "") !== "" ? String(title) : windowTitle(label),
       percent: expired ? 0 : Number(percent),
       resetAt: expired ? "" : String(resetAt || "")
     }
-    // An elapsed window reads 0% because its allowance started over; when the
-    // numbers are old that is a guess, so the meter can tell the two apart.
-    if (expired)
-      window.elapsed = true
-    extras = extras || {}
-    if (extras.periodStartedAt)
-      window.periodStartedAt = String(extras.periodStartedAt)
-    if (extras.resetEarly === true)
-      window.resetEarly = true
-    // A window that has no clock to count down (a credit balance) can say
-    // what is left instead: valueText sits where the countdown would, and
-    // detail adds a line to the tooltip.
-    if (extras.valueText)
-      window.valueText = String(extras.valueText)
-    if (extras.detail)
-      window.detail = String(extras.detail)
-    return window
   }
 
   function limitWindows(p) {
@@ -1742,7 +1621,7 @@ Panel {
     for (var i = 0; i < list.length; i++) {
       var entry = list[i] || {}
       var percent = Number(entry.percent)
-      if (percent >= 0) out.push(limitWindow(entry.label, percent, entry.resetsAt, entry.title, entry))
+      if (percent >= 0) out.push(limitWindow(entry.label, percent, entry.resetsAt, entry.title))
     }
     return out
   }
@@ -1808,23 +1687,6 @@ Panel {
     return Commons.I18n.t("agents.durationMinutes").arg(Commons.I18n.formatNumber(Math.max(1, minutes)))
   }
 
-  // Limits kept past a failed or impossible check are only the last known
-  // numbers. A short gap between checks is routine; past this they are shown as
-  // old rather than as the present.
-  readonly property real staleAfterMs: 15 * 60 * 1000
-
-  function limitsDated(stale, fetchedAt) {
-    return stale === true && (!(Number(fetchedAt) > 0) || nowMs - Number(fetchedAt) > staleAfterMs)
-  }
-
-  function lastUpdatedText(fetchedAt) {
-    var at = Number(fetchedAt)
-    if (!(at > 0)) return Commons.I18n.t("agents.lastUpdatedUnknown")
-    return nowMs - at > 60000
-      ? Commons.I18n.t("agents.lastUpdatedAgo").arg(formatDuration(nowMs - at))
-      : Commons.I18n.t("agents.lastUpdatedJustNow")
-  }
-
   // Window titles stay English in the records, where scopedPart() and the
   // collectors match on them; only what reaches the screen is translated.
   function windowDisplayTitle(title) {
@@ -1878,6 +1740,8 @@ Panel {
       return Commons.I18n.t("agents.helpRunToAuthenticate").arg("`codex login`")
     case "Start Grok, or run `grok login`, to sign in.":
       return Commons.I18n.t("agents.helpStartOrRunToSignIn").arg("Grok").arg("`grok login`")
+    case "Start Grok to see its limits; signing in again is not needed.":
+      return Commons.I18n.t("agents.helpStartToSeeLimits").arg("Grok")
     case "Grok's saved sign-in expired. Start Grok to refresh it.":
       return Commons.I18n.t("agents.helpSignInExpired").arg("Grok")
     case "Set FIREWORKS_API_KEY, run `firectl set-api-key`, or sign in to Fireworks in pi or opencode.":
@@ -1888,31 +1752,6 @@ Panel {
       return Commons.I18n.t("agents.helpScanFailed").arg("Fireworks")
     }
     return value
-  }
-
-  function formatLimitPercent(fraction) {
-    var pct = Number(fraction) * 100
-    if (!(pct > 0)) return "0%"
-    var rounded = Math.round(pct)
-    return (rounded === 0 ? 1 : rounded) + "%"
-  }
-
-  function formatShortDate(iso) {
-    var d = new Date(iso)
-    if (!isFinite(d.getTime())) return ""
-    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    return d.getDate() + " " + months[d.getMonth()]
-  }
-
-  function formatResetCaption(window) {
-    var remainingMs = resetMsFor(window)
-    var countdown = remainingMs > 0 ? "Resets in " + formatDuration(remainingMs) : ""
-    if (!window || window.resetEarly !== true)
-      return countdown
-    var when = formatShortDate(window.periodStartedAt)
-    if (when === "")
-      return countdown
-    return countdown === "" ? "Reset " + when : "Reset " + when + " · " + countdown
   }
 
   // ---------------------------------------------------------------- balance
@@ -2033,53 +1872,33 @@ Panel {
     }
 
     var phrases = []
-    if (week > 0) phrases.push({ kind: "week", text: Commons.I18n.tn("agents.tokensThisWeek", week).arg(usage.formatTokenCount(week)) })
-    if (today > 0) phrases.push({ kind: "today", text: Commons.I18n.tn("agents.tokensToday", today).arg(usage.formatTokenCount(today)) })
+    if (week > 0) phrases.push(Commons.I18n.tn("agents.tokensThisWeek", week).arg(usage.formatTokenCount(week)))
+    if (today > 0) phrases.push(Commons.I18n.tn("agents.tokensToday", today).arg(usage.formatTokenCount(today)))
     var topModel = ""
     for (var model in byModel) if (topModel === "" || byModel[model] > byModel[topModel]) topModel = model
-    if (topModel !== "" && byModel[topModel] > 0) phrases.push({ kind: "model", text: Commons.I18n.t("agents.mostlyModel").arg(topModel) })
+    if (topModel !== "" && byModel[topModel] > 0) phrases.push(Commons.I18n.t("agents.mostlyModel").arg(topModel))
     var busiest = ""
     for (var date in byDay) if (busiest === "" || byDay[date] > byDay[busiest]) busiest = date
-    if (busiest !== "" && byDay[busiest] > 0) phrases.push({ kind: "busiest", text: Commons.I18n.t("agents.busiestDay").arg(dayName(busiest)) })
-    if (prompts > 0) phrases.push({ kind: "prompts", text: Commons.I18n.tn("agents.promptsToday", prompts).arg(Commons.I18n.formatNumber(prompts)) })
-    if (sessions > 0) phrases.push({ kind: "sessions", text: Commons.I18n.tn("agents.sessionsToday", sessions).arg(Commons.I18n.formatNumber(sessions)) })
+    if (busiest !== "" && byDay[busiest] > 0) phrases.push(Commons.I18n.t("agents.busiestDay").arg(dayName(busiest)))
+    if (prompts > 0) phrases.push(Commons.I18n.tn("agents.promptsToday", prompts).arg(Commons.I18n.formatNumber(prompts)))
+    if (sessions > 0) phrases.push(Commons.I18n.tn("agents.sessionsToday", sessions).arg(Commons.I18n.formatNumber(sessions)))
     return phrases
   }
   property int phraseIndex: 0
   // Every record that lands rebuilds the phrases, and opening the panel
   // refreshes each agent in turn. Indexing the live list would swap the line
-  // on each of those, so the hero holds which line it shows until the next
-  // fade, but the numbers in it follow the records: a line held from a
-  // half-loaded first pass must not keep a total that left agents out.
+  // on each of those, so the hero holds what it shows until the next fade.
   property string shownPhrase: ""
-  property string shownKind: ""
   readonly property string heroPhrase: !indexShown
     ? addHeading
     : (shownPhrase !== "" ? shownPhrase : Commons.I18n.t("agents.letsMakeSomethingCool"))
 
   function showPhrase() {
     var n = summaryPhrases.length
-    var entry = n > 0 ? summaryPhrases[phraseIndex % n] : null
-    shownKind = entry ? entry.kind : ""
-    shownPhrase = entry ? entry.text : ""
+    shownPhrase = n > 0 ? summaryPhrases[phraseIndex % n] : ""
   }
 
-  // The current text of the held line's kind, or "" once that line is gone.
-  function phraseTextFor(phrases, kind) {
-    for (var i = 0; i < phrases.length; i++)
-      if (phrases[i].kind === kind) return phrases[i].text
-    return ""
-  }
-
-  function refreshShownPhrase() {
-    var text = phraseTextFor(summaryPhrases, shownKind)
-    if (text !== "") shownPhrase = text
-  }
-
-  onSummaryPhrasesChanged: {
-    if (shownPhrase === "" || summaryPhrases.length <= 1) showPhrase()
-    else refreshShownPhrase()
-  }
+  onSummaryPhrasesChanged: if (shownPhrase === "" || summaryPhrases.length <= 1) showPhrase()
 
   // The held line was written in the language it was shown in; once a new
   // language's strings arrive and the phrases rebuild, show it again.
@@ -2108,11 +1927,11 @@ Panel {
 
   // Marks resolve by convention, so a new agent's data file needs nothing
   // from this panel: assets/<id>.svg if it ships one, the module's bar glyph
-  // if it doesn't. A record can ask for another agent's mark with `icon`.
-  // Agents that ship a white mark carry an `assets/<id>-light.svg` twin for light surfaces.
+  // if it doesn't. Agents that ship a white mark carry an `assets/<id>-light.svg`
+  // twin for light surfaces.
   function iconCandidatesForProvider(p, surfaceColor) {
     if (!p) return []
-    var id = p.providerIcon || p.iconId || p.providerId
+    var id = p.iconId || p.providerId
     var candidates = []
     if (Util.luminance(surfaceColor || Commons.Color.background) >= 0.5)
       candidates.push(Qt.resolvedUrl("assets/" + id + "-light.svg"))
@@ -2541,7 +2360,7 @@ Panel {
 
           Repeater {
             id: providerSections
-            model: root.indexShown ? root.shownProviders : []
+            model: root.indexShown ? root.providers : []
 
             ProviderSection {
               required property var modelData
@@ -2590,19 +2409,6 @@ Panel {
                 }
               }
             }
-          }
-
-          Text {
-            textFormat: Text.PlainText
-            visible: text !== ""
-            width: parent.width
-            text: root.addStage === "" ? root.uncoveredHiddenText() : ""
-            color: root.dim
-            opacity: 0.8
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.caption
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
           }
 
           Text {
@@ -3400,19 +3206,10 @@ Panel {
         font.bold: true
       }
 
-      // The agents one subscription pays for, as small marks beside its name.
-      CoverageMarks {
-        id: sectionCoverage
-        anchors.left: sectionName.right
-        anchors.leftMargin: Style.space(10)
-        anchors.verticalCenter: parent.verticalCenter
-        coverage: section.provider ? section.provider.coverage : []
-      }
-
       // An account's name reads like its plan, before it: Claude Work · Max 20x.
       Text {
         id: sectionAccount
-        anchors.left: sectionCoverage.visible ? sectionCoverage.right : sectionName.right
+        anchors.left: sectionName.right
         anchors.leftMargin: Style.space(8)
         anchors.baseline: sectionName.baseline
         visible: !!section.account && !section.editingName
@@ -3476,7 +3273,7 @@ Panel {
       // The plan reads as part of the name: Claude Max 20x.
       Text {
         id: sectionPlan
-        anchors.left: sectionAccount.visible ? sectionAccount.right : (sectionCoverage.visible ? sectionCoverage.right : sectionName.right)
+        anchors.left: sectionAccount.visible ? sectionAccount.right : sectionName.right
         anchors.leftMargin: Style.space(8)
         anchors.baseline: sectionName.baseline
         visible: !section.editingName && text !== ""
@@ -3500,7 +3297,7 @@ Panel {
       }
 
       UsageNote {
-        anchors.left: sectionPlan.visible ? sectionPlan.right : (sectionAccount.visible ? sectionAccount.right : (sectionCoverage.visible ? sectionCoverage.right : sectionName.right))
+        anchors.left: sectionPlan.visible ? sectionPlan.right : (sectionAccount.visible ? sectionAccount.right : sectionName.right)
         anchors.leftMargin: Style.space(8)
         anchors.verticalCenter: sectionName.verticalCenter
         visible: !section.editingName && !section.noteInRow && message !== ""
@@ -3811,25 +3608,6 @@ Panel {
       }
     }
 
-    // What a shared pool paid for this week.
-    Column {
-      visible: sharedTokens.text !== ""
-      width: parent.width
-      spacing: Style.space(4)
-
-      Text {
-        id: sharedTokens
-        textFormat: Text.PlainText
-        visible: text !== ""
-        width: parent.width
-        text: section.provider && section.provider.coverage && section.provider.coverage.length > 0 ? root.coveredTokensText(section.provider) : ""
-        color: root.dim
-        font.family: root.fontFamily
-        font.pixelSize: Style.font.caption
-        wrapMode: Text.WordWrap
-      }
-    }
-
     // The meter fills with what has been spent, the way a limit window fills
     // toward its cap.
     Item {
@@ -3973,7 +3751,6 @@ Panel {
     property int candidateIndex: 0
     onCandidatesKeyChanged: candidateIndex = 0
     property real size: Style.font.heading
-    property bool textFallback: true
 
     width: size
     height: size
@@ -3993,42 +3770,12 @@ Panel {
 
     Text {
       anchors.centerIn: parent
-      visible: mark.textFallback && markImage.status !== Image.Ready
+      visible: markImage.status !== Image.Ready
       textFormat: Text.PlainText
       text: button.text
       color: root.foreground
       font.family: root.fontFamily
       font.pixelSize: mark.size
-    }
-  }
-
-  // A row of small marks for the agents a subscription covers, each naming
-  // its agent on hover. A mark that has no asset is left out rather than
-  // standing in the bar's glyph, which would say nothing about that agent.
-  component CoverageMarks: Row {
-    id: marks
-    property var coverage: []
-    spacing: Style.space(6)
-    visible: coverage.length > 0
-
-    Repeater {
-      model: marks.coverage
-
-      ProviderIcon {
-        id: coverageMark
-        required property var modelData
-        provider: ({ providerId: String(modelData.id || ""), providerName: String(modelData.name || modelData.id || "") })
-        size: Style.font.body
-        opacity: 0.75
-        textFallback: false
-
-        HoverHandler { id: coverageHover }
-
-        PanelToolTip {
-          visible: coverageHover.hovered && coverageMark.provider.providerName !== ""
-          text: coverageMark.provider.providerName
-        }
-      }
     }
   }
 
@@ -4207,15 +3954,11 @@ Panel {
     property var window: null
     // The agent's note, shown in the time-left slot when there's none.
     property var note: null
-    // Numbers kept past a failed check: old numbers are drawn muted, and an
-    // allowance that has since reset is drawn as unknown, not as 0%. Their
-    // age is shown only on hover.
+    // The age of numbers kept past a failed check is shown only on hover.
     property bool stale: false
     property real fetchedAt: 0
-    readonly property bool dated: root.limitsDated(stale, fetchedAt)
-    readonly property bool unknown: dated && !!window && window.elapsed === true
-    readonly property var scoped: window && window.scoped && !unknown ? window.scoped : []
-    readonly property bool alarming: !dated && window && window.percent >= 0.9
+    readonly property var scoped: window && window.scoped ? window.scoped : []
+    readonly property bool alarming: window && window.percent >= 0.9
     readonly property real resetMs: root.resetMsFor(window)
     implicitHeight: Math.max(compactTitle.implicitHeight, compactValue.implicitHeight)
 
@@ -4225,26 +3968,19 @@ Panel {
       visible: compactHover.hovered && !!compact.window
       text: {
         var lines = []
-        if (compact.window && !compact.unknown) {
+        if (compact.window) {
           var windowName = root.windowDisplayTitle(compact.window.title)
-          var used = root.formatLimitPercent(compact.window.percent)
-          var reset = root.formatResetCaption(compact.window)
-          // A complimentary reset names the day it happened. The translated
-          // line covers a window that is only counting down.
-          if (compact.window.resetEarly === true)
-            lines.push(windowName + ": " + used + " used" + (reset !== "" ? " · " + reset : ""))
-          else
-            lines.push(compact.resetMs > 0
-              ? Commons.I18n.t("agents.windowUsedResets").arg(windowName).arg(used.slice(0, -1)).arg(root.formatDuration(compact.resetMs))
-              : Commons.I18n.t("agents.windowUsed").arg(windowName).arg(used.slice(0, -1)))
+          var used = Commons.I18n.formatNumber(Math.round(compact.window.percent * 100))
+          lines.push(compact.resetMs > 0
+            ? Commons.I18n.t("agents.windowUsedResets").arg(windowName).arg(used).arg(root.formatDuration(compact.resetMs))
+            : Commons.I18n.t("agents.windowUsed").arg(windowName).arg(used))
         }
-        if (compact.window && compact.window.detail)
-          lines.push(compact.window.detail)
         if (compact.stale)
-          lines.push(root.lastUpdatedText(compact.fetchedAt))
+          lines.push(compact.fetchedAt > 0 && root.nowMs - compact.fetchedAt > 60000
+            ? Commons.I18n.t("agents.lastUpdatedAgo").arg(root.formatDuration(root.nowMs - compact.fetchedAt))
+            : compact.fetchedAt > 0 ? Commons.I18n.t("agents.lastUpdatedJustNow") : Commons.I18n.t("agents.lastUpdatedUnknown"))
         for (var i = 0; i < compact.scoped.length; i++)
-          lines.push(compact.scoped[i].title + ": " + root.formatLimitPercent(compact.scoped[i].percent) + " of its "
-            + root.windowDisplayTitle(compact.window ? compact.window.title : "").toLowerCase() + " allowance")
+          lines.push(root.scopedAllowanceText(compact.scoped[i], compact.window ? compact.window.title : ""))
         return lines.join("\n")
       }
     }
@@ -4266,9 +4002,8 @@ Panel {
       anchors.right: compactValue.left
       anchors.rightMargin: Style.space(20)
       anchors.verticalCenter: parent.verticalCenter
-      value: compact.window && !compact.unknown ? compact.window.percent : -1
+      value: compact.window ? compact.window.percent : -1
       alarming: compact.alarming
-      muted: compact.dated
       markers: compact.scoped
     }
 
@@ -4281,9 +4016,8 @@ Panel {
       text: "00h 00m"
     }
 
-    // How long until the window resets, or what is left when it has no reset.
-    // The meter says how full it is; the exact percentage is in the row's
-    // tooltip.
+    // How long until the window resets. The meter says how full it is; the
+    // exact percentage is in the row's tooltip.
     Text {
       id: compactValue
       width: Math.ceil(compactValueMetrics.advanceWidth)
@@ -4291,8 +4025,7 @@ Panel {
       anchors.verticalCenter: parent.verticalCenter
       textFormat: Text.PlainText
       horizontalAlignment: Text.AlignRight
-      text: compact.unknown ? "\u2014" : (compact.resetMs > 0 ? root.formatDuration(compact.resetMs) : (compact.window && compact.window.valueText ? compact.window.valueText : ""))
-      elide: Text.ElideRight
+      text: compact.resetMs > 0 ? root.formatDuration(compact.resetMs) : ""
       color: root.dim
       font.family: root.fontFamily
       font.pixelSize: Style.font.bodySmall
@@ -4311,8 +4044,6 @@ Panel {
     id: meter
     property real value: -1
     property bool alarming: false
-    // Old numbers: still drawn, but fainter than a current reading.
-    property bool muted: false
     property real thickness: Math.max(Style.space(4), Math.round(Style.spacing.controlHeight * 0.14))
 
     // Other allowances on the same clock, drawn as ticks across the track.
@@ -4334,7 +4065,6 @@ Panel {
       radius: meterTrack.radius
       width: meterTrack.width * root.clamp(meter.value, 0, 1)
       color: meter.alarming ? root.urgent : root.foreground
-      opacity: meter.muted ? 0.4 : 1
 
       Behavior on width {
         NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }

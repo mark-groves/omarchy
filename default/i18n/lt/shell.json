@@ -49,7 +49,7 @@
   "agents.helpScanFailed": "Nepavyko nuskaityti %1 naudojimo duomenų",
   "agents.helpSignInExpired": "Išsaugoto %1 prisijungimo galiojimas baigėsi. Paleiskite %1, kad jį atnaujintumėte.",
   "agents.helpStartOrRunToSignIn": "Paleiskite %1 arba %2, kad prisijungtumėte.",
-  "agents.hideProvider": "Paslėpti %1 iš skydelio",
+  "agents.helpStartToSeeLimits": "Paleiskite %1, kad matytumėte jo limitus; prisijungti iš naujo nereikia.",
   "agents.hideProviderConfirm": "Paslėpti %1 iš skydelio? Prisijungimo duomenys ir prisijungimas bus išsaugoti.",
   "agents.installingMeter": "Diegiama",
   "agents.isDefault": "Jūsų numatytasis agentas",

@@ -47,7 +47,7 @@
   "agents.helpScanFailed": "Η σάρωση χρήσης του %1 απέτυχε",
   "agents.helpSignInExpired": "Η αποθηκευμένη σύνδεση του %1 έληξε. Ξεκίνα το %1 για να την ανανεώσεις.",
   "agents.helpStartOrRunToSignIn": "Ξεκίνα το %1 ή εκτέλεσε το %2 για να συνδεθείς.",
-  "agents.hideProvider": "Αφαίρεσε το %1 από το πάνελ",
+  "agents.helpStartToSeeLimits": "Ξεκίνα το %1 για να δεις τα όριά του· δεν χρειάζεται να συνδεθείς ξανά.",
   "agents.hideProviderConfirm": "Απόκρυψη του %1 από το πάνελ; Τα διαπιστευτήρια και η σύνδεση θα διατηρηθούν.",
   "agents.installingMeter": "Εγκατάσταση",
   "agents.isDefault": "Ο προεπιλεγμένος σου agent",

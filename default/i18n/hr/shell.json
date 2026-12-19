@@ -49,7 +49,7 @@
   "agents.helpScanFailed": "Skeniranje potrošnje za %1 nije uspjelo",
   "agents.helpSignInExpired": "Spremljena prijava za %1 istekla je. Pokrenite %1 za osvježavanje.",
   "agents.helpStartOrRunToSignIn": "Pokrenite %1 ili pokrenite %2 za prijavu.",
-  "agents.hideProvider": "Uklonite %1 s ploče",
+  "agents.helpStartToSeeLimits": "Pokrenite %1 za prikaz ograničenja; ponovna prijava nije potrebna.",
   "agents.hideProviderConfirm": "Sakriti %1 s ploče? Vjerodajnice i prijava bit će zadržani.",
   "agents.installingMeter": "Instaliranje",
   "agents.isDefault": "Vaš zadani agent",

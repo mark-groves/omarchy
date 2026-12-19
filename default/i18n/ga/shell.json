@@ -53,7 +53,7 @@
   "agents.helpScanFailed": "Theip ar scanadh úsáide %1",
   "agents.helpSignInExpired": "Tá síniú isteach sábháilte %1 imithe in éag. Tosaigh %1 chun é a athnuachan.",
   "agents.helpStartOrRunToSignIn": "Tosaigh %1, nó rith %2, chun síniú isteach.",
-  "agents.hideProvider": "Bain %1 den phainéal",
+  "agents.helpStartToSeeLimits": "Tosaigh %1 chun a theorainneacha a fheiceáil; ní gá síniú isteach arís.",
   "agents.hideProviderConfirm": "Folaigh %1 ón bpainéal? Coimeádfar dintiúir agus síniú isteach.",
   "agents.installingMeter": "Ag suiteáil",
   "agents.isDefault": "Do ghníomhaire réamhshocraithe",
