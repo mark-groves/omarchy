@@ -1,6 +1,8 @@
-echo "Skip the upstream Cursor CLI mise wrapper"
+echo "Install Cursor CLI via mise wrapper"
 
-# This fork installs Cursor Agent from Cursor's official Linux tarball
-# (omarchy-install-cursor-agent) when it is chosen as the default agent.
-# The mise wrapper would sit on PATH and look installed while still being a
-# stub, so we do not write one here.
+# Cursor's own installer links ~/.local/bin/cursor-agent, so an existing
+# command is the user's and stays. The wrapper resolves cursor-agent through
+# mise's registry, which lists it from 2026.8.15 on.
+if omarchy-cmd-missing cursor-agent && [[ ! -f $HOME/.local/state/omarchy/preinstalls-removed ]]; then
+  omarchy-mise-install cursor-agent
+fi

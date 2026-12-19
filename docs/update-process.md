@@ -138,7 +138,6 @@ omarchy-update
   ├─ run the post-update hook, then update mise tools (a failed tool update
   │  warns and the update continues)
   ├─ update AUR packages (a failed AUR update warns and the update continues)
-  ├─ then update Grok Bot and Cursor products from official releases
   ├─ omarchy-update-boot, then stop the keepalive
   │    └─ the platform's boot package proves the boot files boot the updated system
   ├─ omarchy-update-stay-awake stop
@@ -150,8 +149,8 @@ Important behavior:
 
 - `omarchy update`, `omarchy-refresh-pacman` and `omarchy-channel-set` are ordinary scripts that run with the caller's environment, so hooks and mise see the user's own PATH. They gain no privilege of their own beyond the `sudo` calls they make.
 - In dev-link mode, `omarchy update` fast-forwards the active checkout from its configured upstream before changing system packages or running migrations.
-- Sudo behaves as it does everywhere else: one password is good for 10 minutes in the same terminal (`etc/sudoers.d/omarchy-sudo-timeout`), and no Omarchy command invalidates it. The update asks once right after confirmation (it runs inside `script`'s own pseudo-terminal, so a password typed in the calling terminal does not carry in), then a background keepalive refreshes the timestamp every minute so long downloads, migrations, hooks, AUR builds, and mise never outlast it. If the keepalive cannot refresh (for example after an NTP clock step or a revoked temporary passwordless sudo grant invalidates sudo's timestamp), it warns, sends a critical sticky desktop notification, and records the loss so the next privileged step boundary re-authenticates before starting work, clearing the notification once re-authenticated or when the update exits. Failed re-authentication stops a required step. If authorization fails for AUR updates, the updater skips them and continues through the Grok Bot and Cursor product updates to boot verification. Every step shares that authorization, and the keepalive stops after the boot check. The authorization runs a command rather than `sudo -v`, so passwordless sudo still needs no prompt. Stay-awake reuses a cached authorization non-interactively when it has no terminal, rather than asking through polkit.
-- AUR packages build against the upgraded system, so they run after it, under the same authorization as everything else. Official Grok Bot and Cursor product updates follow AUR under that same authorization.
+- Sudo behaves as it does everywhere else: one password is good for 10 minutes in the same terminal (`etc/sudoers.d/omarchy-sudo-timeout`), and no Omarchy command invalidates it. The update asks once right after confirmation (it runs inside `script`'s own pseudo-terminal, so a password typed in the calling terminal does not carry in), then a background keepalive refreshes the timestamp every minute so long downloads, migrations, hooks, AUR builds, and mise never outlast it. If the keepalive cannot refresh (for example after an NTP clock step or a revoked temporary passwordless sudo grant invalidates sudo's timestamp), it warns, sends a critical sticky desktop notification, and records the loss so the next privileged step boundary re-authenticates before starting work, clearing the notification once re-authenticated or when the update exits. Failed re-authentication stops a required step. If authorization fails for AUR updates, the updater skips them and continues to boot verification. Every step shares that authorization, and the keepalive stops after the boot check. The authorization runs a command rather than `sudo -v`, so passwordless sudo still needs no prompt. Stay-awake reuses a cached authorization non-interactively when it has no terminal, rather than asking through polkit.
+- AUR packages build against the upgraded system, so they run after it, under the same authorization as everything else.
 - Sleep inhibition authenticates before detaching, drops the held command back to the caller, and closes both update lock descriptors before the persistent process starts. Cleanup accepts only caller-owned, mode-0600, single-link state and revalidates the recorded PID, process start time, owner, and random token immediately before every signal.
 - Channel switching swaps the `omarchy`/`omarchy-dev` pair with a direct `pacman -S`, since the refresh before it can already have installed an older release without this tree's helpers, then hands off to the destination's own `omarchy update`.
 - `-y` exports `OMARCHY_UPDATE_UNATTENDED=1` and suppresses Omarchy confirmation prompts. Conflict handoff reports and skips instead of blocking. Orphan packages are automatically removed during every update. Privileged commands still require the one sudo authorization.
@@ -162,15 +161,7 @@ Important behavior:
   `omarchy-migrate` after pacman finishes.
 - A failure should leave enough output in `/tmp/omarchy-update.log` and the
   terminal transcript to debug.
-- If Grok Bot is installed, `omarchy-update-grok-bot` then checks official Linux
-  releases and upgrades past the Omarchy channel package when a newer build is
-  published. A feed outage skips the step instead of failing the rest of the update.
-- `omarchy-update-cursor` then updates every Omarchy-owned Cursor product that is present: the editor (`cursor-bin`), the Agent CLI, and the Origin CLI. Each product is a driver over `omarchy-update-vendor`.
-- A missing install, a foreign (non-Omarchy) install, an unsupported architecture, or a resolve that never completed is fail-soft and exits 0 so the rest of the update continues. A resolve does not complete when the vendor is unreachable, the record is unparseable, or the record is below the row's integrity floor.
-- A digest mismatch, a failed download, or a failed apply after a completed resolve is fail-hard and exits 1. Origin is the only Cursor product with a vendor-published digest. The editor and Agent CLI pin the artifact URL (`commitSha` or the version in the path) and do not claim a vendor hash.
-- "Newer than installed" reads a version as a release position followed by a build identity. The Agent CLI and Origin end a version with a build hash (`2026.09.08-6caf4ff`, `2026.09.08-22-50-39-8f6b2f8`), and pacman's `vercmp` takes everything after the last hyphen as a pkgrel and orders it, so builds that share a release position sort by their commit hash and a fresh one can read as older. That hits the Agent CLI on any same-day rebuild, and Origin only when two builds share a second. `vendor_version_newer` drops the trailing hash and asks `vercmp` to order what is left, so a strictly older position stays `current` and never downgrades, while the same position with a different version string means the vendor published a new build and the vendor's build wins.
-- This step does not write Cursor's in-app `update.mode`. That remains a follow-up.
-- The boot check is the [lifecycle dispatch](lifecycle-dispatch.md) operation `update-verify`, a no-op on platforms whose boot chain needs no handling of its own, x86 included: nothing runs and nothing asks for root. It is the last sudo-capable step, after AUR packages and the official Grok Bot and Cursor product updates, so it also covers the initramfs rebuilds AUR triggers. When it fails, the update finishes its remaining steps, then exits non-zero without the reboot prompt: the update is not finished. A machine without its platform's boot package at all predates it: the update warns that its boot files were not verified and finishes. There is no check before the packages change: where `omarchy-hw-platform` can't tell the platform, the update installs its packages, and the update then fails verification, without the reboot prompt.
+- The boot check is the [lifecycle dispatch](lifecycle-dispatch.md) operation `update-verify`, a no-op on platforms whose boot chain needs no handling of its own, x86 included: nothing runs and nothing asks for root. It is the last sudo-capable step, after AUR packages, so it also covers the initramfs rebuilds they trigger. When it fails, the update finishes its remaining steps, then exits non-zero without the reboot prompt: the update is not finished. A machine without its platform's boot package at all predates it: the update warns that its boot files were not verified and finishes. There is no check before the packages change: where `omarchy-hw-platform` can't tell the platform, the update installs its packages, and the update then fails verification, without the reboot prompt.
 
 ## Path 2: direct `sudo pacman -Syu` attempt
 
@@ -306,12 +297,6 @@ scripts.
 | `omarchy-update-available` | Update checker for the shell widget. The update itself clears the widget instead of rechecking. | **Keep.** Could eventually be renamed `omarchy-update-check`, but current name matches widget semantics. |
 | `omarchy-update-aur-pkgs` | Updates locally built foreign AUR packages with `yay -Sua` (ignoring repo-origin foreign packages) if any exist and AUR is reachable. | **Question.** Omarchy is package-backed now, but users may still install AUR packages. Keep for now. |
 | `omarchy-update-mise` | Runs `MISE_MINIMUM_RELEASE_AGE=0 mise up` for mise-managed tools — the override of mise's release-age cooldown is the point. | **Keep.** Mise-managed tools are intentionally part of the blessed update path. |
-| `omarchy-update-grok-bot` | If `grok-bot` is installed, checks the official Linux release feed (and the public download page) and repackages a newer `.deb` as `grok-bot` so the Omarchy channel cannot leave the desktop app behind. | **Keep.** Official Linux builds now ship faster than the Omarchy package. |
-| `omarchy-update-vendor` | Hidden sourced engine for official vendor releases. Owns the integrity lattice, release record, fetch/verify, and the fail-soft / fail-hard outcome set. | **Keep internal/hidden.** Drivers source it. Do not run it. |
-| `omarchy-update-cursor` | Fan-out that runs the editor, Agent CLI, and Origin CLI drivers. Silent when none of them are Omarchy-installed. | **Keep.** Pipeline slot after Grok Bot. |
-| `omarchy-update-cursor-editor` | If `cursor-bin` is installed, checks Cursor's official Linux API and repackages a newer `.deb` as `cursor-bin`. URL is pinned by `commitSha`. No vendor digest. | **Keep.** Official Linux builds move faster than the Omarchy package. |
-| `omarchy-update-cursor-agent` | If Omarchy's `cursor-agent` layout is present, checks `cursor.com/install` as text and installs a newer official tarball. URL is pinned by the version slug. No vendor digest. No `agent` symlink. | **Keep.** Closes the old install-once hole. |
-| `omarchy-update-origin` | If Omarchy's Origin layout is present, parses `downloads.cursor.com/origin/install.sh` as text and verifies the baked `sha=` before install. | **Keep.** Only Cursor product with a vendor-published digest. |
 | `omarchy-update-orphan-pkgs` | Lists orphans and prompts before removal unless passed `-y`, as the update pipeline does; standalone noninteractive mode only reports. | **Keep for now.** Automates cleanup during updates and supports standalone review. |
 | `omarchy-update-analyze-logs` | Scans `/tmp/omarchy-update.log` for known failure patterns, currently initramfs generation. | **Keep/expand.** Useful safety net; should grow only for high-signal checks. |
 | `omarchy-update-boot` | Hidden helper that runs the platform's `update-verify` lifecycle operation through `omarchy-lifecycle-dispatch`, with `sudo` only when the platform implements it. | **Keep internal/hidden.** Keeps platform boot checks out of the pipeline and stubbable in tests. |
@@ -345,14 +330,6 @@ scripts.
    - Direct `sudo pacman -Syu` no longer uses a fake user-update marker.
    - User notifications are shown only when `omarchy-migrate --pending` finds
      missing per-user migration state.
-
-7. **Grok Bot tracks official Linux releases**
-   - `omarchy-update-grok-bot` runs during `omarchy update` when the package is installed, and can also be run as `omarchy update grok-bot`.
-
-8. **Cursor products track official Linux releases**
-   - `omarchy-update-cursor` runs during `omarchy update` and as `omarchy update cursor`. Individual routes are `omarchy update cursor-editor`, `omarchy update cursor-agent`, and `omarchy update origin`.
-   - Fail-soft on absent, foreign, unsupported, or unresolved. Fail-hard on digest mismatch or a failed download/apply after resolve.
-   - Do not write `update.mode: none` into Cursor settings in this step.
 
 ## Remaining concerns
 

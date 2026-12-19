@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # omarchy:summary=Set and launch the default coding agent
-# omarchy:args=[local|pi|omp|opencode|ori|claude|codex|cursor|grok|openclaw|agy|hermes|copilot|crush|muse|kimi|qwen|dsh|mcode|freebuff|kilo|devin|amp]
+# omarchy:args=[local|pi|omp|opencode|ori|claude|codex|grok|openclaw|agy|hermes|copilot|crush|cursor-agent|muse|kimi|qwen|dsh|mcode|freebuff|kilo|devin|amp]
 # omarchy:examples=omarchy default agent | omarchy default agent codex | omarchy default agent local | omarchy default agent local qwen4-35b-a3b-gufo
 
 installing=false
@@ -50,13 +50,13 @@ ori | openrouter) agent="ori"; name="Ori" ;;
 claude | claude-code) agent="claude"; name="Claude Code" ;;
 codex) agent="codex"; name="Codex" ;;
 crush) agent="crush"; name="Crush" ;;
-cursor | cursor-agent) agent="cursor-agent"; name="Cursor" ;;
 grok) agent="grok"; name="Grok" ;;
 openclaw) agent="openclaw"; name="OpenClaw"; agent_installer="omarchy-install-openclaw-cli" ;;
 agy | antigravity | antigravity-cli | gemini | gemini-cli) agent="agy"; name="Antigravity" ;;
 hermes) agent="hermes"; name="Hermes"; agent_installer="omarchy-install-hermes-cli" ;;
 copilot | github-copilot) agent="copilot"; name="GitHub Copilot" ;;
 muse | muse-code | musecode) agent="muse"; name="Muse Code" ;;
+cursor | cursor-agent) agent="cursor-agent"; name="Cursor CLI" ;;
 kimi | kimi-code) agent="kimi"; name="Kimi" ;;
 qwen | qwen-code) agent="qwen"; name="Qwen Code" ;;
 dsh | deepseek | deepseek-harness) agent="dsh"; name="DeepSeek Harness" ;;
@@ -66,16 +66,15 @@ kilo | kilocode | kilo-code) agent="kilo"; name="Kilo" ;;
 devin | devin-cli) agent="devin"; name="Devin CLI" ;;
 amp | ampcode) agent="amp"; name="Amp" ;;
 *)
-  echo "Usage: omarchy-default-agent <local|pi|omp|opencode|ori|claude|codex|cursor|grok|openclaw|agy|hermes|copilot|crush|muse|kimi|qwen|dsh|mcode|freebuff|kilo|devin|amp>"
+  echo "Usage: omarchy-default-agent <local|pi|omp|opencode|ori|claude|codex|grok|openclaw|agy|hermes|copilot|crush|cursor-agent|muse|kimi|qwen|dsh|mcode|freebuff|kilo|devin|amp>"
   exit 1
   ;;
 esac
 
 # Hermes and OpenClaw are self-updating runtimes in the user's home, Hermes the
 # desktop app's and OpenClaw the one its Control UI updates; see
-# omarchy-install-hermes-cli and omarchy-install-openclaw-cli. Cursor Agent is
-# Cursor's own CLI: a cursor-agent already on PATH, or Cursor's published
-# tarball. Every other agent is a package that omarchy-install-ai-cli installs.
+# omarchy-install-hermes-cli and omarchy-install-openclaw-cli. Every other agent
+# is a package that omarchy-install-ai-cli installs.
 if [[ -n ${agent_installer:-} ]]; then
   # Not omarchy-cmd-present: a command on PATH says nothing about whether the
   # install behind it finished or runs the sessions omarchy-agent starts.
@@ -93,16 +92,6 @@ elif [[ $agent == "pi" || $agent == "local" ]]; then
     [[ $location != "/usr/bin/pi" && $location != "/bin/pi" ]] || omarchy-agent-cpu-supported "$agent" 2>/dev/null
   }
   agent_install() { true; }
-elif [[ $agent == "cursor-agent" ]]; then
-  agent_present() { omarchy-install-cursor-agent --check; }
-  # --check first: a cursor-agent already on PATH is the install, and the
-  # tarball fetch only runs when that misses.
-  agent_install() {
-    if omarchy-install-cursor-agent --check; then
-      return 0
-    fi
-    omarchy-install-cursor-agent
-  }
 else
   agent_present() { omarchy-install-ai-cli --check "$agent"; }
   agent_install() { omarchy-install-ai-cli "$agent"; }
@@ -127,9 +116,7 @@ fi
 if [[ $selecting == "true" && $agent_is_present == "false" ]]; then
   # The agents panel's star on a subscription whose CLI isn't installed here
   # installs it in a terminal, then makes it the default.
-  if [[ $agent == "cursor-agent" ]]; then
-    exec omarchy-launch-floating-terminal-with-presentation "omarchy-install-cursor-agent && omarchy-default-agent --select $agent"
-  elif [[ -z ${agent_installer:-} ]]; then
+  if [[ -z ${agent_installer:-} ]]; then
     exec omarchy-launch-floating-terminal-with-presentation "omarchy-install-ai-cli $agent && omarchy-default-agent --select $agent"
   fi
   echo "$name is not installed" >&2

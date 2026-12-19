@@ -271,11 +271,6 @@ if [[ ${1:-} == "-y" ]] || omarchy-update-confirm; then
   # Optional too: a browser slow to close must not skip boot verification.
   omarchy-restart-browser --quiet || true
 
-  # Official Grok Bot and Cursor product updates follow AUR and share this
-  # authorization. The boot check stays the last sudo-capable step.
-  omarchy-update-grok-bot
-  omarchy-update-cursor
-
   # The last sudo-capable step: the boot files every package step left, AUR
   # packages' initramfs rebuilds included, must be shown to boot the updated
   # system. Until it passes, the update neither finishes nor offers a reboot.

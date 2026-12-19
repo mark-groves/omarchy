@@ -22,7 +22,6 @@ terminal_log="$test_tmp/terminal"
 menu_log="$test_tmp/menu"
 muse_login_log="$test_tmp/muse-login"
 clipboard_log="$test_tmp/clipboard"
-cursor_install_log="$test_tmp/cursor-install"
 mkdir -p "$mock_bin" "$test_home"
 
 cat >"$mock_bin/omarchy-install-chromium-claude" <<'SH'
@@ -82,18 +81,6 @@ printf '%s\0' "$@" >"$OMARCHY_TEST_INSTALL_LOG"
 [[ ${OMARCHY_TEST_INSTALL_FAIL:-false} != "true" ]]
 SH
 
-cat >"$mock_bin/omarchy-install-cursor-agent" <<'SH'
-#!/bin/bash
-printf '%s\n' "$*" >>"$OMARCHY_TEST_CURSOR_INSTALL_LOG"
-
-if [[ $1 == "--check" ]]; then
-  [[ ${OMARCHY_TEST_CURSOR_INSTALLED:-false} == "true" ]]
-  exit
-fi
-
-[[ ${OMARCHY_TEST_CURSOR_INSTALL_FAIL:-false} != "true" ]]
-SH
-
 cat >"$mock_bin/omarchy-menu" <<'SH'
 #!/bin/bash
 printf '%s\0' "$@" >"$OMARCHY_TEST_AGENT_MENU_LOG"
@@ -142,7 +129,6 @@ export OMARCHY_TEST_INSTALL_HISTORY="$install_history"
 export OMARCHY_TEST_STUB_LOG="$stub_log"
 export OMARCHY_TEST_AGENT_TERMINAL_LOG="$terminal_log"
 export OMARCHY_TEST_AGENT_MENU_LOG="$menu_log"
-export OMARCHY_TEST_CURSOR_INSTALL_LOG="$cursor_install_log"
 export OMARCHY_TEST_MUSE_LOGIN_LOG="$muse_login_log"
 export OMARCHY_TEST_CLIPBOARD="$clipboard_log"
 export OMARCHY_PATH="$ROOT"
@@ -309,21 +295,14 @@ for selection in "${!expected_agents[@]}"; do
   : >"$agent_open_log"
   : >"$stub_log"
   : >"$install_log"
-  : >"$cursor_install_log"
-  if [[ $expected == "cursor-agent" ]]; then
-    OMARCHY_TEST_CURSOR_INSTALLED=true omarchy-default-agent "$selection"
-    [[ $(<"$cursor_install_log") == "--check" ]] ||
-      fail "default agent reuses a cursor-agent already on PATH"
-    [[ ! -s $install_log ]] || fail "default agent does not install Cursor as a package"
-  else
-    OMARCHY_TEST_AGENT_INSTALLED=true omarchy-default-agent "$selection"
-    [[ ! -s $install_log ]] || fail "selecting an installed $selection installs nothing"
-  fi
+  OMARCHY_TEST_AGENT_INSTALLED=true omarchy-default-agent "$selection"
   [[ $(omarchy-default-agent) == $expected ]] || fail "default agent canonicalizes $selection"
 
   # The extension comes with signing in to a Claude subscription, not with
   # choosing a default.
   ! grep -qx claude-extension "$stub_log" || fail "selecting $selection does not install the Claude extension"
+
+  [[ ! -s $install_log ]] || fail "selecting an installed $selection installs nothing"
 
   mapfile -d '' -t agent_open_args <"$agent_open_log"
   [[ ${#agent_open_args[@]} == 1 && ${agent_open_args[0]} == "omarchy-agent" ]] ||
@@ -356,15 +335,6 @@ OMARCHY_TEST_AGENT_INSTALLED=false omarchy-default-agent --select claude
   fail "--select installs a missing CLI in a terminal" "$(tr '\0' ' ' <"$terminal_log")"
 [[ $(omarchy-default-agent) == "codex" ]] || fail "--select leaves the default until the CLI is installed"
 pass "--select installs a missing CLI before making it the default"
-
-: >"$terminal_log"
-: >"$cursor_install_log"
-: >"$install_log"
-OMARCHY_TEST_CURSOR_INSTALLED=false omarchy-default-agent --select cursor
-[[ $(tr '\0' ' ' <"$terminal_log") == "omarchy-install-cursor-agent && omarchy-default-agent --select cursor-agent " ]] ||
-  fail "--select installs a missing Cursor from the official tarball" "$(tr '\0' ' ' <"$terminal_log")"
-[[ ! -s $install_log ]] || fail "--select does not install Cursor as a package"
-pass "--select installs a missing Cursor from the official tarball"
 
 OMARCHY_TEST_AGENT_INSTALLED=true omarchy-default-agent pi
 : >"$notification_history"
@@ -443,45 +413,6 @@ mapfile -d '' -t agent_open_args <"$agent_open_log"
 [[ ${#agent_open_args[@]} == 1 && ${agent_open_args[0]} == "omarchy-agent" ]] ||
   fail "installed agent opens in a new terminal after selection"
 pass "installed agents select and open without notifications"
-
-: >"$notification_history"
-: >"$agent_open_log"
-: >"$terminal_log"
-: >"$cursor_install_log"
-: >"$install_log"
-omarchy-default-agent cursor
-mapfile -d '' -t terminal_args <"$terminal_log"
-[[ ${terminal_args[0]} == "omarchy-default-agent" && ${terminal_args[1]} == "--install" && ${terminal_args[2]} == "cursor-agent" ]] ||
-  fail "missing Cursor installation opens in a terminal"
-[[ $(<"$cursor_install_log") == "--check" ]] || fail "missing Cursor installation checks PATH before downloading"
-[[ ! -s $install_log ]] || fail "missing Cursor installation does not use a package"
-[[ $(omarchy-default-agent) == "copilot" ]] || fail "missing Cursor installation waits to change the selection"
-
-: >"$cursor_install_log"
-: >"$install_log"
-omarchy-default-agent --install cursor-agent >"$test_tmp/cursor-install-output"
-mapfile -t cursor_install_calls <"$cursor_install_log"
-# The CPU guard probes presence first, then the installer checks PATH again
-# before fetching the tarball.
-[[ ${cursor_install_calls[0]} == "--check" && ${cursor_install_calls[1]} == "--check" && ${cursor_install_calls[2]} == "" ]] ||
-  fail "visible Cursor installation fetches the official CLI after PATH misses" "$(printf '%q\n' "${cursor_install_calls[@]}")"
-[[ ! -s $install_log ]] || fail "visible Cursor installation does not use a package"
-[[ $(omarchy-default-agent) == "cursor-agent" ]] || fail "visible Cursor installation changes the selection after install succeeds"
-mapfile -d '' -t agent_open_args <"$agent_open_log"
-[[ ${#agent_open_args[@]} == 2 && ${agent_open_args[0]} == "omarchy-agent" && ${agent_open_args[1]} == "--inline" ]] ||
-  fail "newly installed Cursor opens in the installation terminal"
-pass "missing Cursor installs from the official tarball"
-
-printf '%s\n' "copilot" >"$agent_file"
-: >"$agent_open_log"
-if OMARCHY_TEST_CURSOR_INSTALL_FAIL=true omarchy-default-agent --install cursor >"$test_tmp/cursor-install-failure-output" 2>&1; then
-  fail "default agent rejects a failed Cursor installation"
-fi
-[[ $(omarchy-default-agent) == "copilot" ]] || fail "failed Cursor installation preserves the current default agent"
-grep -F "Could not install Cursor" "$test_tmp/cursor-install-failure-output" >/dev/null ||
-  fail "default agent reports a failed Cursor installation in the terminal"
-[[ ! -s $agent_open_log ]] || fail "failed Cursor installation does not open an agent"
-pass "default agent opens Cursor only after the official CLI is present"
 
 : >"$agent_open_log"
 if omarchy-default-agent unsupported >"$test_tmp/invalid-output" 2>&1; then
