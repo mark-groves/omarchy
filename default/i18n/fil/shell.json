@@ -47,7 +47,7 @@
   "agents.helpScanFailed": "Nabigo ang pag-scan ng usage ng %1",
   "agents.helpSignInExpired": "Nag-expire ang naka-save na sign-in ng %1. Simulan ang %1 upang i-refresh ito.",
   "agents.helpStartOrRunToSignIn": "Simulan ang %1, o patakbuhin ang %2, upang mag-sign in.",
-  "agents.hideProvider": "Alisin ang %1 sa panel",
+  "agents.helpStartToSeeLimits": "Simulan ang %1 upang makita ang mga limitasyon nito; hindi na kailangang mag-sign in muli.",
   "agents.hideProviderConfirm": "Itago ang %1 mula sa panel? Pananatilihin ang credentials at sign-in.",
   "agents.installingMeter": "Nag-i-install",
   "agents.isDefault": "Ang default mong agent",

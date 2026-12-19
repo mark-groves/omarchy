@@ -49,7 +49,7 @@
   "agents.helpScanFailed": "Scansione dell'utilizzo di %1 non riuscita",
   "agents.helpSignInExpired": "L'accesso salvato di %1 è scaduto. Avvia %1 per aggiornarlo.",
   "agents.helpStartOrRunToSignIn": "Avvia %1, oppure esegui %2, per accedere.",
-  "agents.hideProvider": "Rimuovi %1 dal pannello",
+  "agents.helpStartToSeeLimits": "Avvia %1 per vederne i limiti; non serve accedere di nuovo.",
   "agents.hideProviderConfirm": "Nascondere %1 dal pannello? Credenziali e accesso verranno conservati.",
   "agents.installingMeter": "Installazione",
   "agents.isDefault": "Il tuo agente predefinito",

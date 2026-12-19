@@ -47,7 +47,7 @@
   "agents.helpScanFailed": "%1-forbrugsscanning mislykkedes",
   "agents.helpSignInExpired": "Det gemte login for %1 er udløbet. Start %1 for at opdatere det.",
   "agents.helpStartOrRunToSignIn": "Start %1, eller kør %2, for at logge ind.",
-  "agents.hideProvider": "Fjern %1 fra panelet",
+  "agents.helpStartToSeeLimits": "Start %1 for at se dets grænser; du behøver ikke logge ind igen.",
   "agents.hideProviderConfirm": "Skjul %1 fra panelet? Loginoplysninger og login bevares.",
   "agents.installingMeter": "Installerer",
   "agents.isDefault": "Din standardagent",

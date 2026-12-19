@@ -49,7 +49,7 @@
   "agents.helpScanFailed": "L'escaneig d'ús de %1 ha fallat",
   "agents.helpSignInExpired": "L'inici de sessió desat de %1 ha caducat. Inicia %1 per actualitzar-lo.",
   "agents.helpStartOrRunToSignIn": "Inicia %1 o executa %2 per iniciar sessió.",
-  "agents.hideProvider": "Elimina %1 del panell",
+  "agents.helpStartToSeeLimits": "Inicia %1 per veure'n els límits; no cal tornar a iniciar sessió.",
   "agents.hideProviderConfirm": "Amaga %1 del panell? Es conservaran les credencials i l'inici de sessió.",
   "agents.installingMeter": "Instal·lant",
   "agents.isDefault": "El teu agent predeterminat",

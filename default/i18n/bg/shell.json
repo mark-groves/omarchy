@@ -47,7 +47,7 @@
   "agents.helpScanFailed": "Сканирането на ползването на %1 се провали",
   "agents.helpSignInExpired": "Запазеният вход за %1 изтече. Стартирай %1, за да го обновиш.",
   "agents.helpStartOrRunToSignIn": "Стартирай %1 или изпълни %2, за да влезеш.",
-  "agents.hideProvider": "Премахни %1 от панела",
+  "agents.helpStartToSeeLimits": "Стартирай %1, за да видиш лимитите; не е нужен повторен вход.",
   "agents.hideProviderConfirm": "Скрий %1 от панела? Идентификационните данни и входът ще бъдат запазени.",
   "agents.installingMeter": "Инсталиране",
   "agents.isDefault": "Твоят агент по подразбиране",

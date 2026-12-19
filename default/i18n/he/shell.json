@@ -49,7 +49,7 @@
   "agents.helpScanFailed": "סריקת השימוש של %1 נכשלה",
   "agents.helpSignInExpired": "ההתחברות השמורה של %1 פגה. הפעילו את %1 כדי לרענן אותה.",
   "agents.helpStartOrRunToSignIn": "הפעילו את %1, או הריצו את %2, כדי להתחבר.",
-  "agents.hideProvider": "הסרת %1 מהפאנל",
+  "agents.helpStartToSeeLimits": "הפעילו את %1 כדי לראות את מגבלותיו; אין צורך להתחבר שוב.",
   "agents.hideProviderConfirm": "להסתיר את %1 מהפאנל? האישורים וההתחברות יישמרו.",
   "agents.installingMeter": "מתקין",
   "agents.isDefault": "סוכן ברירת המחדל שלך",

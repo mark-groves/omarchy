@@ -47,7 +47,7 @@
   "agents.helpScanFailed": "%1-Nutzungsprüfung fehlgeschlagen",
   "agents.helpSignInExpired": "Die gespeicherte Anmeldung von %1 ist abgelaufen. Starte %1, um sie zu aktualisieren.",
   "agents.helpStartOrRunToSignIn": "Starte %1 oder führe %2 aus, um dich anzumelden.",
-  "agents.hideProvider": "%1 aus dem Panel ausblenden",
+  "agents.helpStartToSeeLimits": "Starte %1, um seine Limits zu sehen; eine erneute Anmeldung ist nicht nötig.",
   "agents.hideProviderConfirm": "%1 aus dem Panel ausblenden? Zugangsdaten und Anmeldung bleiben erhalten.",
   "agents.installingMeter": "Wird installiert",
   "agents.isDefault": "Dein Standardagent",

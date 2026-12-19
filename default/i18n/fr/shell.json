@@ -49,7 +49,7 @@
   "agents.helpScanFailed": "Échec de l'analyse d'utilisation de %1",
   "agents.helpSignInExpired": "La connexion enregistrée de %1 a expiré. Lancez %1 pour la renouveler.",
   "agents.helpStartOrRunToSignIn": "Lancez %1, ou exécutez %2, pour vous connecter.",
-  "agents.hideProvider": "Masquer %1 du panneau",
+  "agents.helpStartToSeeLimits": "Lancez %1 pour voir ses limites ; inutile de vous reconnecter.",
   "agents.hideProviderConfirm": "Masquer %1 du panneau ? Les identifiants et la connexion seront conservés.",
   "agents.installingMeter": "Installation en cours",
   "agents.isDefault": "Votre agent par défaut",
