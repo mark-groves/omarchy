@@ -47,7 +47,7 @@
   "agents.helpScanFailed": "%1 භාවිත පරීක්ෂාව අසාර්ථක විය",
   "agents.helpSignInExpired": "%1 හි සුරකින ලද පුරනය කල් ඉකුත් වී ඇත. එය යාවත්කාලීන කිරීමට %1 ආරම්භ කරන්න.",
   "agents.helpStartOrRunToSignIn": "පුරනය වීමට %1 ආරම්භ කරන්න, නැතහොත් %2 ධාවනය කරන්න.",
-  "agents.hideProvider": "%1 පැනලයෙන් ඉවත් කරන්න",
+  "agents.helpStartToSeeLimits": "එහි සීමාවන් බැලීමට %1 ආරම්භ කරන්න; නැවත පුරනය වීමට අවශ්‍ය නැත.",
   "agents.hideProviderConfirm": "පැනලයෙන් %1 සඟවන්නද? අක්තපත්‍ර සහ පුරනය තබා ගනු ඇත.",
   "agents.installingMeter": "ස්ථාපනය කරමින්",
   "agents.isDefault": "ඔබේ පෙරනිමි ඒජන්තයා",

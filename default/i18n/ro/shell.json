@@ -49,7 +49,7 @@
   "agents.helpScanFailed": "Scanarea utilizării %1 a eșuat",
   "agents.helpSignInExpired": "Autentificarea salvată pentru %1 a expirat. Pornește %1 pentru a o reînnoi.",
   "agents.helpStartOrRunToSignIn": "Pornește %1 sau rulează %2 pentru a te autentifica.",
-  "agents.hideProvider": "Elimină %1 din panou",
+  "agents.helpStartToSeeLimits": "Pornește %1 pentru a-i vedea limitele; nu este nevoie să te autentifici din nou.",
   "agents.hideProviderConfirm": "Ascunzi %1 din panou? Credențialele și autentificarea vor fi păstrate.",
   "agents.installingMeter": "Se instalează",
   "agents.isDefault": "Agentul tău implicit",

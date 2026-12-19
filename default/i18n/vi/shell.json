@@ -45,7 +45,7 @@
   "agents.helpScanFailed": "Quét mức dùng của %1 thất bại",
   "agents.helpSignInExpired": "Đăng nhập đã lưu của %1 đã hết hạn. Hãy chạy %1 để làm mới.",
   "agents.helpStartOrRunToSignIn": "Khởi động %1 hoặc chạy %2 để đăng nhập.",
-  "agents.hideProvider": "Ẩn %1 khỏi bảng",
+  "agents.helpStartToSeeLimits": "Chạy %1 để xem giới hạn; không cần đăng nhập lại.",
   "agents.hideProviderConfirm": "Ẩn %1 khỏi bảng? Thông tin xác thực và đăng nhập sẽ được giữ lại.",
   "agents.installingMeter": "Đang cài đặt",
   "agents.isDefault": "Agent mặc định của bạn",

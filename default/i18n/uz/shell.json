@@ -47,7 +47,7 @@
   "agents.helpScanFailed": "%1 foydalanish tekshiruvi amalga oshmadi",
   "agents.helpSignInExpired": "%1 uchun saqlangan kirish muddati tugagan. Yangilash uchun %1 ni ishga tushiring.",
   "agents.helpStartOrRunToSignIn": "Kirish uchun %1 ni ishga tushiring yoki %2 ni bajaring.",
-  "agents.hideProvider": "%1 ni paneldan olib tashlash",
+  "agents.helpStartToSeeLimits": "Limitlarini koʻrish uchun %1 ni ishga tushiring; qayta kirish talab qilinmaydi.",
   "agents.hideProviderConfirm": "%1 paneldan yashirilsinmi? Hisob maʼlumotlari va kirish saqlanib qoladi.",
   "agents.installingMeter": "Oʻrnatilmoqda",
   "agents.isDefault": "Standart agentingiz",

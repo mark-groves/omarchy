@@ -47,7 +47,7 @@
   "agents.helpScanFailed": "Gebruiksscan van %1 mislukt",
   "agents.helpSignInExpired": "Opgeslagen aanmelding van %1 is verlopen. Start %1 om deze te vernieuwen.",
   "agents.helpStartOrRunToSignIn": "Start %1, of voer %2 uit, om je aan te melden.",
-  "agents.hideProvider": "%1 uit het paneel verwijderen",
+  "agents.helpStartToSeeLimits": "Start %1 om de limieten te zien; opnieuw aanmelden is niet nodig.",
   "agents.hideProviderConfirm": "%1 uit het paneel verbergen? Inloggegevens en aanmelding blijven behouden.",
   "agents.installingMeter": "Installeren",
   "agents.isDefault": "Je standaardagent",

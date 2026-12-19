@@ -51,7 +51,7 @@
   "agents.helpScanFailed": "Сканування використання %1 не вдалося",
   "agents.helpSignInExpired": "Збережений вхід до %1 закінчився. Запустіть %1, щоб оновити його.",
   "agents.helpStartOrRunToSignIn": "Запустіть %1 або виконайте %2, щоб увійти.",
-  "agents.hideProvider": "Сховати %1 з панелі",
+  "agents.helpStartToSeeLimits": "Запустіть %1, щоб побачити його ліміти; входити знову не потрібно.",
   "agents.hideProviderConfirm": "Сховати %1 з панелі? Облікові дані та вхід буде збережено.",
   "agents.installingMeter": "Встановлення",
   "agents.isDefault": "Ваш агент за замовчуванням",

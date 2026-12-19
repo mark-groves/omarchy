@@ -47,7 +47,7 @@
   "agents.helpScanFailed": "Uchanganuzi wa matumizi ya %1 umeshindwa",
   "agents.helpSignInExpired": "Kuingia kwa %1 kulikohifadhiwa kumeisha. Anzisha %1 ili kuisasisha.",
   "agents.helpStartOrRunToSignIn": "Anzisha %1, au endesha %2, ili kuingia.",
-  "agents.hideProvider": "Ondoa %1 kutoka kwenye paneli",
+  "agents.helpStartToSeeLimits": "Anzisha %1 ili kuona vikomo vyake; kuingia tena hakuhitajiki.",
   "agents.hideProviderConfirm": "Ficha %1 kutoka kwenye paneli? Vitambulisho na kuingia vitahifadhiwa.",
   "agents.installingMeter": "Inasakinisha",
   "agents.isDefault": "Wakala wako wa chaguo-msingi",

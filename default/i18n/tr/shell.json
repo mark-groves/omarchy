@@ -47,7 +47,7 @@
   "agents.helpScanFailed": "%1 kullanım taraması başarısız oldu",
   "agents.helpSignInExpired": "%1 için kayıtlı girişin süresi doldu. Yenilemek için %1 başlatın.",
   "agents.helpStartOrRunToSignIn": "Giriş yapmak için %1 başlatın veya %2 çalıştırın.",
-  "agents.hideProvider": "%1 panelden kaldır",
+  "agents.helpStartToSeeLimits": "Limitlerini görmek için %1 başlatın; tekrar giriş yapmanız gerekmez.",
   "agents.hideProviderConfirm": "%1 panelden gizlensin mi? Kimlik bilgileri ve giriş korunacak.",
   "agents.installingMeter": "Kuruluyor",
   "agents.isDefault": "Varsayılan ajanınız",
