@@ -150,9 +150,7 @@ make_tree() {
     "$tree/layer/etc/howdy" "$tree/layer/var/lib/omarchy" "$tree/layer/usr/lib/security" \
     "$tree/layer/usr/lib/systemd/system/polkit-agent-helper@.service.d"
   chmod 755 "$tree/etc/pam.d" "$tree/usr/local" "$tree/usr/local/lib" "$tree/var/lib/omarchy"
-  cp "$fixtures/sudo-legacy.pam" "$tree/etc/pam.d/sudo"
-  cp "$fixtures/polkit-1-legacy.pam" "$tree/etc/pam.d/polkit-1"
-  cp "$fixtures/lane-legacy.pam" "$tree/etc/pam.d/omarchy-lock-face"
+  cp "$fixtures/sudo-vendor.pam" "$tree/etc/pam.d/sudo"
   cp "$fixtures/polkit-1-vendor.pam" "$tree/usr/lib/pam.d/polkit-1"
   printf '%s\n' '[core]' 'abort_if_lid_closed = true' >"$tree/etc/howdy/config.ini"
   cp "$ROOT/bin/omarchy-hw-ir-emitter" "$tree/usr/local/bin/omarchy-hw-ir-emitter"
@@ -342,8 +340,8 @@ tree=$test_tmp/sudo-fails/tree
 touch "$test_tmp/sudo-fails/sudo-without-terminal-works"
 run_as_root "$test_tmp/sudo-fails" "$setup"
 (( run_status != 0 )) || fail "setup fails when a sudo check fails" "$(cat "$test_tmp/sudo-fails/out")"
-assert_same "$fixtures/sudo-legacy.pam" "$tree/etc/pam.d/sudo" "a failed sudo check puts sudo back byte for byte"
-assert_same "$fixtures/polkit-1-legacy.pam" "$tree/etc/pam.d/polkit-1" "a failed sudo check leaves polkit-1 alone"
+assert_same "$fixtures/sudo-vendor.pam" "$tree/etc/pam.d/sudo" "a failed sudo check puts sudo back byte for byte"
+[[ ! -e $tree/etc/pam.d/polkit-1 ]] || fail "a failed sudo check leaves polkit-1 alone" "$(cat "$tree/etc/pam.d/polkit-1")"
 [[ -e $tree/usr/local/bin/omarchy-hw-ir-emitter ]] || fail "a failed sudo check keeps the old emitter"
 pass "a failed sudo check restores sudo, stops before polkit-1 and keeps the old emitter"
 
@@ -353,7 +351,7 @@ tree=$test_tmp/sudo-scans/tree
 touch "$test_tmp/sudo-scans/sudo-scans-without-terminal"
 run_as_root "$test_tmp/sudo-scans" "$setup"
 (( run_status != 0 )) || fail "setup fails when sudo with no terminal starts a scan" "$(cat "$test_tmp/sudo-scans/out")"
-assert_same "$fixtures/sudo-legacy.pam" "$tree/etc/pam.d/sudo" "a scan without a terminal puts sudo back byte for byte"
+assert_same "$fixtures/sudo-vendor.pam" "$tree/etc/pam.d/sudo" "a scan without a terminal puts sudo back byte for byte"
 pass "a scan from sudo with no terminal fails the check and restores sudo"
 
 # Ctrl+C at the password prompt puts sudo back, and ends in 1 rather than 130,
@@ -363,7 +361,7 @@ tree=$test_tmp/interrupt/tree
 touch "$test_tmp/interrupt/interrupt-at-password"
 run_as_root "$test_tmp/interrupt" "$setup"
 (( run_status == 1 )) || fail "setup interrupted at a check exits 1" "status $run_status: $(cat "$test_tmp/interrupt/out")"
-assert_same "$fixtures/sudo-legacy.pam" "$tree/etc/pam.d/sudo" "Ctrl+C at a check puts sudo back byte for byte"
+assert_same "$fixtures/sudo-vendor.pam" "$tree/etc/pam.d/sudo" "Ctrl+C at a check puts sudo back byte for byte"
 [[ ! -e $tree/var/lib/omarchy/face-pam/sudo.untested ]] || fail "a sudo put back is no longer marked untested"
 pass "Ctrl+C at a sudo check restores sudo and exits 1"
 
@@ -374,13 +372,13 @@ new_case untested "$setup"
 tree=$test_tmp/untested/tree
 cp "$test_tmp/sudo.expected" "$tree/etc/pam.d/sudo"
 mkdir -m 700 "$tree/var/lib/omarchy/face-pam"
-cp "$fixtures/sudo-legacy.pam" "$tree/var/lib/omarchy/face-pam/sudo.previous"
+cp "$fixtures/sudo-vendor.pam" "$tree/var/lib/omarchy/face-pam/sudo.previous"
 : >"$tree/var/lib/omarchy/face-pam/sudo.untested"
 touch "$test_tmp/untested/sudo-refuses-password"
 run_as_root "$test_tmp/untested" "$setup"
 (( run_status != 0 )) || fail "setup tests a sudo an earlier run never finished testing" "$(cat "$test_tmp/untested/out")"
-assert_same "$fixtures/sudo-legacy.pam" "$tree/etc/pam.d/sudo" "an untested sudo that fails puts back what it replaced"
-assert_same "$fixtures/polkit-1-legacy.pam" "$tree/etc/pam.d/polkit-1" "an untested sudo that fails leaves polkit-1 alone"
+assert_same "$fixtures/sudo-vendor.pam" "$tree/etc/pam.d/sudo" "an untested sudo that fails puts back what it replaced"
+[[ ! -e $tree/etc/pam.d/polkit-1 ]] || fail "an untested sudo that fails leaves polkit-1 alone" "$(cat "$tree/etc/pam.d/polkit-1")"
 pass "setup tests a sudo an earlier run left untested, and puts it back when the typed password fails"
 
 # Every system prompt starts a scan, so polkit-1 never shows the typed path.
@@ -389,7 +387,7 @@ tree=$test_tmp/polkit-fails/tree
 echo '- polkit-agent-helper@1.service pam_warn(polkit-1:auth): function=[pam_sm_authenticate] flags=0 service=<polkit-1>' >"$test_tmp/polkit-fails/journal"
 run_as_root "$test_tmp/polkit-fails" "$setup"
 (( run_status != 0 )) || fail "setup fails when the polkit check fails" "$(cat "$test_tmp/polkit-fails/out")"
-assert_same "$fixtures/polkit-1-legacy.pam" "$tree/etc/pam.d/polkit-1" "a failed polkit check puts polkit-1 back byte for byte"
+[[ ! -e $tree/etc/pam.d/polkit-1 ]] || fail "a failed polkit check puts polkit-1 back byte for byte" "$(cat "$tree/etc/pam.d/polkit-1")"
 assert_same "$test_tmp/sudo.expected" "$tree/etc/pam.d/sudo" "a failed polkit check keeps the tested sudo"
 pass "a failed polkit check restores polkit-1 and keeps the tested sudo"
 
@@ -407,7 +405,7 @@ for config in "${lid_configs[@]}"; do
   if (( run_status != 1 )) || ! grep -qF 'abort_if_lid_closed is off' "$test_tmp/lid/out"; then
     fail "setup refuses while Howdy scans with the lid shut" "$(cat -v "$tree/etc/howdy/config.ini"; cat "$test_tmp/lid/out")"
   fi
-  assert_same "$fixtures/sudo-legacy.pam" "$tree/etc/pam.d/sudo" "a refused setup leaves sudo alone"
+  assert_same "$fixtures/sudo-vendor.pam" "$tree/etc/pam.d/sudo" "a refused setup leaves sudo alone"
   [[ ! -e $tree/usr/local/lib/omarchy-face ]] || fail "a refused setup installs no helpers"
 done
 pass "setup refuses before writing anything while abort_if_lid_closed is off, in any spelling Howdy reads"
@@ -434,47 +432,24 @@ mv "$test_tmp/setup/tree" "$test_tmp/remove-ask/tree"
 make_bin "$test_tmp/remove-ask/bin" "$remove"
 : >"$test_tmp/remove-ask/calls"
 
-new_case remove-legacy "$remove"
-for case_name in remove-ask remove-legacy; do
-  tree=$test_tmp/$case_name/tree
-  run_as_root "$test_tmp/$case_name" "$remove"
-  (( run_status == 0 )) || fail "$case_name: face remove completes" "$(cat "$test_tmp/$case_name/out")"
-  assert_same "$fixtures/sudo-vendor.pam" "$tree/etc/pam.d/sudo" "$case_name: remove puts back the vendor sudo"
-  [[ ! -e $tree/etc/pam.d/polkit-1 ]] || fail "$case_name: remove deletes the polkit-1 override" "$(cat "$tree/etc/pam.d/polkit-1")"
-  [[ ! -e $tree/etc/pam.d/omarchy-lock-face ]] || fail "$case_name: remove deletes the lock screen lane"
-  [[ ! -e $tree/usr/local/lib/omarchy-face ]] || fail "$case_name: remove deletes the helpers"
-  [[ ! -e $tree/usr/local/bin/omarchy-hw-ir-emitter ]] || fail "$case_name: remove deletes the old emitter"
-  pass "$case_name: remove leaves the vendor sudo and polkit-1, with no lane or helpers"
-done
+tree=$test_tmp/remove-ask/tree
+run_as_root "$test_tmp/remove-ask" "$remove"
+(( run_status == 0 )) || fail "remove-ask: face remove completes" "$(cat "$test_tmp/remove-ask/out")"
+assert_same "$fixtures/sudo-vendor.pam" "$tree/etc/pam.d/sudo" "remove-ask: remove puts back the vendor sudo"
+[[ ! -e $tree/etc/pam.d/polkit-1 ]] || fail "remove-ask: remove deletes the polkit-1 override" "$(cat "$tree/etc/pam.d/polkit-1")"
+[[ ! -e $tree/etc/pam.d/omarchy-lock-face ]] || fail "remove-ask: remove deletes the lock screen lane"
+[[ ! -e $tree/usr/local/lib/omarchy-face ]] || fail "remove-ask: remove deletes the helpers"
+[[ ! -e $tree/usr/local/bin/omarchy-hw-ir-emitter ]] || fail "remove-ask: remove deletes the old emitter"
+pass "remove-ask: remove leaves the vendor sudo and polkit-1, with no lane or helpers"
 
 # Ask first refuses an include above the system-auth one, since its jumps are
 # hidden, but taking face out of that stack is still safe.
 new_case remove-include "$remove"
 other_include='/^auth[[:space:]]*include[[:space:]]*system-auth/i auth include omarchy-face-test-other'
-sed -i "$other_include" "$test_tmp/remove-include/tree/etc/pam.d/sudo"
+sed "$other_include" "$test_tmp/sudo.expected" >"$test_tmp/remove-include/tree/etc/pam.d/sudo"
 sed "$other_include" "$fixtures/sudo-vendor.pam" >"$test_tmp/remove-include/sudo.expected"
 run_as_root "$test_tmp/remove-include" "$remove"
 (( run_status == 0 )) || fail "remove takes face out of a stack Ask first would refuse" "$(cat "$test_tmp/remove-include/out")"
 assert_same "$test_tmp/remove-include/sudo.expected" "$test_tmp/remove-include/tree/etc/pam.d/sudo" \
   "remove keeps the other include and leaves the vendor lines"
 pass "remove takes face out of a stack Ask first would refuse"
-
-fingerprint_setup="$ROOT/bin/omarchy-security-fingerprint"
-fingerprint_apply="$ROOT/bin/omarchy-apply-fingerprint-pam"
-fingerprint_remove="$ROOT/bin/omarchy-security-fingerprint"
-grep -F 'omarchy-apply-fingerprint-pam' "$fingerprint_setup" >/dev/null ||
-  fail "fingerprint setup applies the fingerprint PAM stack"
-grep -F 'omarchy-pam-pair-add /etc/pam.d/sudo pam_fprintd.so' "$fingerprint_apply" >/dev/null ||
-  fail "fingerprint setup pair-adds sudo fprintd"
-if grep -E "sed[[:space:]].*pam_fprintd" "$fingerprint_setup" "$fingerprint_apply" >/dev/null; then
-  fail "fingerprint setup no longer sed-inserts sudo fprintd"
-fi
-pass "fingerprint setup pair-adds sudo fprintd"
-grep -F 'omarchy-pam-pair-drop' "$fingerprint_remove" >/dev/null ||
-  fail "fingerprint remove pair-drops sudo fprintd"
-if grep -E "sed[[:space:]].*omarchy-hw-laptop-closed" "$fingerprint_remove" >/dev/null; then
-  fail "fingerprint remove no longer globally deletes lid-gate lines"
-fi
-grep -F 'omarchy-apply-polkit-pam remove fingerprint' "$fingerprint_remove" >/dev/null ||
-  fail "fingerprint remove drops polkit fingerprint through the compiler"
-pass "fingerprint remove pair-drops sudo and compiles polkit"

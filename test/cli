@@ -276,7 +276,7 @@ jq -e --arg help "$output" '
 ' "$commands_json_file" >/dev/null || fail "every group advertised in main help has a visible command"
 pass "every group advertised in main help has a visible command"
 
-for internal in omarchy-apply-system omarchy-apply-hardware omarchy-apply-lock omarchy-apply-polkit-pam; do
+for internal in omarchy-apply-system omarchy-apply-hardware omarchy-apply-lock; do
   if jq -e --arg binary "$internal" '.commands[] | select(.binary == $binary)' "$commands_json_file" >/dev/null; then
     fail "$internal stays out of the default command listing"
   fi

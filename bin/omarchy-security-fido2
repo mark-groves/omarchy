@@ -46,8 +46,21 @@ setup_pam_config() {
     sudo sed -i '1i auth    sufficient pam_u2f.so cue authfile=/etc/fido2/fido2' /etc/pam.d/sudo
   fi
 
-  echo "Configuring polkit for FIDO2 authentication..."
-  omarchy-apply-polkit-pam add fido2
+  # Configure polkit
+  if [[ -f /etc/pam.d/polkit-1 ]] && ! grep -q 'pam_u2f.so' /etc/pam.d/polkit-1; then
+    echo "Configuring polkit for FIDO2 authentication..."
+    sudo sed -i '1i auth      sufficient pam_u2f.so cue authfile=/etc/fido2/fido2' /etc/pam.d/polkit-1
+  elif [[ ! -f /etc/pam.d/polkit-1 ]]; then
+    echo "Creating polkit configuration with FIDO2 authentication..."
+    sudo tee /etc/pam.d/polkit-1 >/dev/null <<'EOF'
+auth      sufficient pam_u2f.so cue authfile=/etc/fido2/fido2
+auth      include system-auth
+
+account   include system-auth
+password  include system-auth
+session   include system-auth
+EOF
+  fi
 }
 
 setup_fido2() {
@@ -187,9 +200,10 @@ remove_pam_config() {
     sudo sed -i '/pam_u2f\.so/d' /etc/pam.d/sudo
   fi
 
-  if [[ -f /etc/pam.d/polkit-1 ]]; then
+  # Remove from polkit
+  if [[ -f /etc/pam.d/polkit-1 ]] && grep -Fq 'pam_u2f.so' /etc/pam.d/polkit-1; then
     echo "Removing FIDO2 authentication from polkit..."
-    omarchy-apply-polkit-pam remove fido2
+    sudo sed -i '/pam_u2f\.so/d' /etc/pam.d/polkit-1
   fi
 }
 

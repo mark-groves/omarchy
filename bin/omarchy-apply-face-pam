@@ -29,10 +29,6 @@ readonly POLKIT_LOCK=/run/lock/omarchy-polkit-pam.lock
 readonly LANE=omarchy-lock-face
 readonly LID_GATE=/usr/bin/omarchy-hw-laptop-closed
 
-# Old setup wrote a plain auth line on pam_howdy.so and ran the emitter from
-# /usr/local/bin. The Ask first block has neither: its face line is -auth and
-# its emitter lives in FACE_DIR.
-readonly LEGACY_FACE='^[[:space:]]*auth[[:space:]].*pam_howdy\.so|/usr/local/bin/omarchy-hw-ir-emitter'
 readonly FACE_MARK='pam_howdy\.so|/usr/local/lib/omarchy-face/|omarchy-hw-ir-emitter'
 readonly FINGERPRINT_GATE='^[[:space:]]*auth[[:space:]]+\[success=1 default=ignore\][[:space:]]+pam_exec\.so[[:space:]]'
 readonly FINGERPRINT_LINE='^[[:space:]]*auth[[:space:]].*pam_fprintd\.so'
@@ -186,10 +182,6 @@ is_absent() {
   [[ ! -e $1 && ! -L $1 ]]
 }
 
-has_legacy_face() {
-  grep -qE -- "$LEGACY_FACE" "$1"
-}
-
 has_face_mark() {
   grep -qE -- "$FACE_MARK" "$1"
 }
@@ -212,26 +204,6 @@ read_stack() {
     cat -- "$source" >"$dest" || refuse "cannot read $source"
   else
     refuse "$source is not a regular file"
-  fi
-}
-
-# Old shapes go back out through the tools that wrote them. The compiler is
-# what turns a shared face and fingerprint lid gate back into fingerprint's
-# own, and its exit 3 means nothing is left but the vendor text.
-strip_legacy() {
-  local target=$1 source=$2 dest=$3 status=0
-  if ! has_legacy_face "$source"; then
-    cat -- "$source" >"$dest" || refuse "cannot read $source"
-  elif [[ $target == "sudo" ]]; then
-    "$bin_dir/omarchy-pam-pair-drop" --from "$source" --print pam_howdy.so >"$dest" ||
-      refuse "omarchy-pam-pair-drop could not take the old face lines out of sudo"
-  else
-    "$bin_dir/omarchy-apply-polkit-pam" --from "$source" --print remove face >"$dest" || status=$?
-    if (( status == 3 )); then
-      copy_vendor_polkit "$dest"
-    elif (( status != 0 )); then
-      refuse "omarchy-apply-polkit-pam could not take the old face lines out of polkit-1"
-    fi
   fi
 }
 
@@ -311,8 +283,7 @@ render() {
   local target=$1 mode=$2 source=$3 dest=$4 scratch
   scratch=$(mktemp -d -p "$work") || refuse "cannot make a scratch directory"
   read_stack "$target" "$source" "$scratch/stack"
-  strip_legacy "$target" "$scratch/stack" "$scratch/legacy"
-  strip_block "$target" "$scratch/legacy" >"$scratch/stripped" || refuse "cannot strip the face lines"
+  strip_block "$target" "$scratch/stack" >"$scratch/stripped" || refuse "cannot strip the face lines"
   check_leftovers "$scratch/stripped"
   if [[ $mode == "ask" ]]; then
     insert_block "$target" "$scratch/stripped" >"$dest"

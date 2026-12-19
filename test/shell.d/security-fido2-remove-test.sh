@@ -75,15 +75,7 @@ cat >"$stub_bin/omarchy-pkg-drop" <<'SH'
 #!/bin/bash
 SH
 
-cat >"$stub_bin/omarchy-apply-polkit-pam" <<'SH'
-#!/bin/bash
-printf 'apply-polkit-pam' >>"${TEST_LOG:-/dev/null}"
-printf '\t%s' "$@" >>"${TEST_LOG:-/dev/null}"
-printf '\n' >>"${TEST_LOG:-/dev/null}"
-exit 0
-SH
-
-chmod +x "$stub_bin/sudo" "$stub_bin/omarchy-pkg-drop" "$stub_bin/omarchy-apply-polkit-pam"
+chmod +x "$stub_bin/sudo" "$stub_bin/omarchy-pkg-drop"
 
 invoke_remove() {
   : >"$calls"
