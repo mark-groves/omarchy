@@ -1,3 +1,0 @@
-auth      required pam_permit.so
-auth      sufficient pam_howdy.so
-auth      include    system-auth
