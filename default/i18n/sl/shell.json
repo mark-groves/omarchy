@@ -51,7 +51,7 @@
   "agents.helpScanFailed": "Pregled porabe %1 ni uspel",
   "agents.helpSignInExpired": "Shranjena prijava za %1 je potekla. Zaženite %1, da jo osvežite.",
   "agents.helpStartOrRunToSignIn": "Za prijavo zaženite %1 ali izvedite %2.",
-  "agents.hideProvider": "Odstrani %1 s plošče",
+  "agents.helpStartToSeeLimits": "Zaženite %1 za ogled omejitev; ponovna prijava ni potrebna.",
   "agents.hideProviderConfirm": "Skriti %1 s plošče? Poverilnice in prijava bodo ohranjene.",
   "agents.installingMeter": "Nameščanje",
   "agents.isDefault": "Vaš privzeti agent",

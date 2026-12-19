@@ -49,7 +49,7 @@
   "agents.helpScanFailed": "%1 lietojuma skenēšana neizdevās",
   "agents.helpSignInExpired": "%1 saglabātā pierakstīšanās ir beigusies. Palaid %1, lai to atsvaidzinātu.",
   "agents.helpStartOrRunToSignIn": "Palaid %1 vai izpildi %2, lai pierakstītos.",
-  "agents.hideProvider": "Noņemt %1 no paneļa",
+  "agents.helpStartToSeeLimits": "Palaid %1, lai redzētu tā limitus; atkārtota pierakstīšanās nav vajadzīga.",
   "agents.hideProviderConfirm": "Paslēpt %1 no paneļa? Akreditācijas dati un pierakstīšanās tiks saglabāti.",
   "agents.installingMeter": "Instalē",
   "agents.isDefault": "Tavs noklusējuma aģents",

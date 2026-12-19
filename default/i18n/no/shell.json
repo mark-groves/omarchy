@@ -47,7 +47,7 @@
   "agents.helpScanFailed": "Bruksskanning for %1 mislyktes",
   "agents.helpSignInExpired": "Lagret innlogging for %1 har utløpt. Start %1 for å fornye den.",
   "agents.helpStartOrRunToSignIn": "Start %1, eller kjør %2, for å logge inn.",
-  "agents.hideProvider": "Fjern %1 fra panelet",
+  "agents.helpStartToSeeLimits": "Start %1 for å se grensene; innlogging på nytt er ikke nødvendig.",
   "agents.hideProviderConfirm": "Skjule %1 fra panelet? Påloggingsinformasjon og innlogging blir beholdt.",
   "agents.installingMeter": "Installerer",
   "agents.isDefault": "Standardagenten din",

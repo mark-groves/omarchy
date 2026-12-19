@@ -45,7 +45,7 @@
   "agents.helpScanFailed": "%1 用量掃描失敗",
   "agents.helpSignInExpired": "%1 已儲存的登入已過期。啟動 %1 以更新。",
   "agents.helpStartOrRunToSignIn": "啟動 %1，或執行 %2 以登入。",
-  "agents.hideProvider": "將 %1 從面板隱藏",
+  "agents.helpStartToSeeLimits": "啟動 %1 以查看用量限制；無需再次登入。",
   "agents.hideProviderConfirm": "將 %1 從面板隱藏？憑證與登入狀態將保留。",
   "agents.installingMeter": "安裝中",
   "agents.isDefault": "你的預設代理",

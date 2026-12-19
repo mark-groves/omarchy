@@ -49,7 +49,7 @@
   "agents.helpScanFailed": "Skenovanie využitia %1 zlyhalo",
   "agents.helpSignInExpired": "Uložené prihlásenie do %1 vypršalo. Na obnovenie spustite %1.",
   "agents.helpStartOrRunToSignIn": "Na prihlásenie spustite %1 alebo spustite %2.",
-  "agents.hideProvider": "Skryť %1 z panela",
+  "agents.helpStartToSeeLimits": "Spustite %1, ak chcete zobraziť limity; opätovné prihlásenie nie je potrebné.",
   "agents.hideProviderConfirm": "Skryť %1 z panela? Prihlasovacie údaje a prihlásenie sa zachovajú.",
   "agents.installingMeter": "Inštaluje sa",
   "agents.isDefault": "Váš predvolený agent",

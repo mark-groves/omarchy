@@ -47,7 +47,7 @@
   "agents.helpScanFailed": "%1 பயன்பாட்டு ஸ்கேன் தோல்வியடைந்தது",
   "agents.helpSignInExpired": "%1 இன் சேமித்த உள்நுழைவு காலாவதியானது. அதைப் புதுப்பிக்க %1 ஐத் தொடங்கவும்.",
   "agents.helpStartOrRunToSignIn": "உள்நுழைய %1 ஐத் தொடங்கவும், அல்லது %2 ஐ இயக்கவும்.",
-  "agents.hideProvider": "%1 ஐப் பேனலிலிருந்து நீக்கவும்",
+  "agents.helpStartToSeeLimits": "அதன் வரம்புகளைக் காண %1 ஐத் தொடங்கவும்; மீண்டும் உள்நுழையத் தேவையில்லை.",
   "agents.hideProviderConfirm": "%1 ஐப் பேனலிலிருந்து மறைக்கவா? சான்றுகளும் உள்நுழைவும் தக்கவைக்கப்படும்.",
   "agents.installingMeter": "நிறுவுகிறது",
   "agents.isDefault": "உங்கள் இயல்புநிலை ஏஜென்ட்",
