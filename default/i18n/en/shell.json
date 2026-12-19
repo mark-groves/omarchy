@@ -436,6 +436,9 @@
   "media.source": "Source",
   "menu.inputPrompt": "Input",
   "menu.nothingHere": "Nothing here yet",
+  "menu.powerProfileBalanced": "balanced",
+  "menu.powerProfilePerformance": "performance",
+  "menu.powerProfilePowerSaver": "power-saver",
   "menu.selectPrompt": "Select",
   "menu.selectedCount": {
     "one": "%1 selected",
