@@ -1514,24 +1514,6 @@
   "update.firmware": {
     "label": "Firmware"
   },
-  "update.grok-bot": {
-    "label": "Grok Bot"
-  },
-  "update.cursor": {
-    "label": "Cursor"
-  },
-  "update.cursor.all": {
-    "label": "All"
-  },
-  "update.cursor.editor": {
-    "label": "Editor"
-  },
-  "update.cursor.agent": {
-    "label": "Agent CLI"
-  },
-  "update.cursor.origin": {
-    "label": "Origin CLI"
-  },
   "update.password": {
     "label": "Password"
   },

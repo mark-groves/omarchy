@@ -14,19 +14,6 @@ Omarchy itself is installed as regular pacman packages (pacman is Arch's package
 2. Installs [the latest Omarchy release](https://github.com/omacom/omarchy/releases) and updates all system packages from the [Omarchy Arch Mirror](https://github.com/omacom-io/omarchy-mirror).
 3. Runs any pending migrations, the small scripts that bring your existing setup in line with the new release.
 4. Updates packages from the [AUR](https://aur.archlinux.org/), if you've installed any. Whoever controls a package decides what its next build runs, so the update holds a package back and tells you when that changes. That means the package gets a new maintainer (other than one of its co-maintainers taking over) or a new co-maintainer, or is orphaned, or an orphan gets a new build. It also covers a name that now belongs to a different AUR package from the one you installed, and one the AUR did not list when the update first saw it. A package that needs a held one waits with it. Check the package on the AUR, and if you trust it, run `omarchy-pkg-aur-maintainer trust <package>` so the next update installs it; until then it stays held. To switch to a different AUR package under the same name, remove the installed one and install it from the AUR again. The first time the update sees an AUR package, it records who controls it as the trusted state. If the AUR cannot be checked, no AUR package is updated that time.
-5. If Grok Bot is installed, checks Cursor's official Linux releases and installs a newer build when the Omarchy package channel is behind.
-6. If any Cursor product is installed the Omarchy way, checks its official feed: the editor (`omarchy update cursor-editor`), the Agent CLI (`omarchy update cursor-agent`), and the Origin CLI (`omarchy update origin`). `omarchy update cursor` covers all three. Each route skips when that product is not installed, so they are safe to run on any machine. Add `--check` to see what would happen without downloading.
-
-You can also update Cursor products on demand:
-
-```
-omarchy update cursor           # every installed Cursor product
-omarchy update cursor-editor    # the desktop editor (pacman cursor-bin)
-omarchy update cursor-agent     # the Agent CLI (~/.local/bin/cursor-agent)
-omarchy update origin           # the Origin CLI (~/.local/bin/origin)
-```
-
-Each of those skips when the product is not installed. Add `--check` to resolve without downloading.
 
 ### Don't update with pacman or yay directly
 

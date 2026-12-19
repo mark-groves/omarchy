@@ -52,18 +52,17 @@ auth=s.index('sudo true')
 assert auth < prune, s
 assert [l for l in s[:prune] if l.startswith('sudo ')]==['sudo true'], s
 assert 'sudo -v' not in s, s
-positions=[next(i for i,line in enumerate(s) if line.startswith(prefix)) for prefix in ['step:omarchy-update-system-pkgs','step:omarchy-migrate','step:omarchy-update-restart --services-only','step:omarchy-hook post-update','step:omarchy-update-mise','step:yay','step:omarchy-update-grok-bot','step:omarchy-update-cursor','step:omarchy-update-stay-awake stop','step:omarchy-update-restart --reboot-only']]
+positions=[next(i for i,line in enumerate(s) if line.startswith(prefix)) for prefix in ['step:omarchy-update-system-pkgs','step:omarchy-migrate','step:omarchy-update-restart --services-only','step:omarchy-hook post-update','step:omarchy-update-mise','step:yay','step:omarchy-update-stay-awake stop','step:omarchy-update-restart --reboot-only']]
 assert positions==sorted(positions), s
 yay=positions[5]
-# Everything through AUR, Grok Bot, and Cursor shares the one authorization
-# (the stand-in exits 94 if the hook, mise or yay found it gone), and nothing revokes it.
+# Everything through AUR shares the one authorization (the stand-in exits 94
+# if the hook, mise or yay found it gone), and nothing revokes it.
 assert 'sudo -k' not in s, s
-# Nothing after AUR authorizes again. Grok Bot and Cursor sit in that span and
-# do not ask for sudo of their own. A healthy run never dismisses an auth alert.
+# Nothing after AUR authorizes again, and a healthy run never dismisses an auth alert.
 assert not any(line.startswith('sudo ') for line in s[yay:]), s
 assert not any(line.startswith('step:omarchy-notification-dismiss') for line in s), s
 PY
-  pass "update $args authorizes once for everything, AUR, Grok Bot, and Cursor included"
+  pass "update $args authorizes once for everything, AUR included"
 done
 
 reset_boundary

@@ -35,8 +35,6 @@ steps=(
   omarchy-update-aur-pkgs
   omarchy-restart-browser
   omarchy-update-mise
-  omarchy-update-grok-bot
-  omarchy-update-cursor
   omarchy-update-orphan-pkgs
   omarchy-update-analyze-logs
   omarchy-done
@@ -114,8 +112,6 @@ expected_steps() {
     omarchy-update-aur-pkgs:--pending \
     omarchy-update-aur-pkgs \
     omarchy-restart-browser \
-    omarchy-update-grok-bot \
-    omarchy-update-cursor \
     omarchy-update-boot \
     omarchy-update-stay-awake \
     omarchy-update-restart
