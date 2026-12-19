@@ -5,9 +5,6 @@ set -euo pipefail
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
 
 apply="$ROOT/bin/omarchy-apply-face-pam"
-pair_add="$ROOT/bin/omarchy-pam-pair-add"
-pair_drop="$ROOT/bin/omarchy-pam-pair-drop"
-compiler="$ROOT/bin/omarchy-apply-polkit-pam"
 fixtures="$ROOT/test/shell.d/fixtures/face-pam"
 
 [[ -x $apply ]] || fail "omarchy-apply-face-pam is executable"
@@ -46,22 +43,20 @@ expect_shape() {
   [[ $got == "$expected" ]] || fail "shape of $target $(basename "$input") is $expected" "got $got"
 }
 
-# Today's stacks become Ask first: the old gate and emitter go, and the block
-# lands where it lands on the vendor text. Off takes it all out again.
+# Ask first applies cleanly over the vendor text, is idempotent, and off puts
+# the vendor text back.
 for target in sudo polkit-1; do
-  legacy=$fixtures/$target-legacy.pam
   vendor=$fixtures/$target-vendor.pam
   out=$test_tmp/$target
-  render "$target" ask "$legacy" "$out.ask"
-  render "$target" ask "$vendor" "$out.vendor-ask"
-  assert_same "$out.vendor-ask" "$out.ask" "$target: Ask first from the live legacy stack is Ask first from the vendor text"
+  render "$target" ask "$vendor" "$out.ask"
+  cp -- "$out.ask" "$out.vendor-ask"
   render "$target" ask "$out.ask" "$out.ask-again"
   assert_same "$out.ask" "$out.ask-again" "$target: Ask first over Ask first changes nothing"
   render "$target" off "$out.ask" "$out.ask-off"
-  render "$target" off "$legacy" "$out.off"
+  render "$target" off "$vendor" "$out.off"
   assert_same "$vendor" "$out.ask-off" "$target: off after Ask first is the vendor text"
-  assert_same "$vendor" "$out.off" "$target: off from the live legacy stack is the vendor text"
-  pass "$target: legacy becomes Ask first once, and off(ask(x)) == off(x) == vendor"
+  assert_same "$vendor" "$out.off" "$target: off from the vendor stack is the vendor text"
+  pass "$target: Ask first is idempotent, and off(ask(vendor)) == off(vendor) == vendor"
 done
 
 # The vendor polkit-1 is read, not spelled out, so vendor changes keep arriving.
@@ -71,42 +66,12 @@ mkdir -p "$other_root/usr/lib/pam.d"
   cat "$fixtures/polkit-1-vendor.pam"
   printf '%s\n' 'session    optional     pam_permit.so'
 } >"$other_root/usr/lib/pam.d/polkit-1"
-"$apply" --root "$other_root" --from "$fixtures/polkit-1-legacy.pam" --print polkit-1 off >"$test_tmp/other.off"
-assert_same "$other_root/usr/lib/pam.d/polkit-1" "$test_tmp/other.off" "polkit-1 off falls back to /usr/lib/pam.d/polkit-1"
+"$apply" --root "$other_root" --from "$test_tmp/polkit-1.ask" --print polkit-1 off >"$test_tmp/other.off"
+assert_same "$fixtures/polkit-1-vendor.pam" "$test_tmp/other.off" "polkit-1 off strips only the Ask first block"
 "$apply" --root "$other_root" --from "$test_tmp/absent" --print polkit-1 ask >"$test_tmp/other.absent-ask"
 "$apply" --root "$other_root" --from "$other_root/usr/lib/pam.d/polkit-1" --print polkit-1 ask >"$test_tmp/other.vendor-ask"
 assert_same "$test_tmp/other.vendor-ask" "$test_tmp/other.absent-ask" "polkit-1 with no /etc copy renders from /usr/lib/pam.d/polkit-1"
 pass "polkit-1 renders from the vendor file when there is no /etc copy left"
-
-# The compiler's shared [success=3] gate over face and fingerprint. Taking the
-# face lines out by hand leaves it, and the lid-closed jump then lands past the
-# system-auth include; the compiler rebuilds fingerprint's own gate.
-fingerprint_fixture=$fixtures/polkit-1-legacy-face-fingerprint.pam
-for mode in off ask; do
-  render polkit-1 "$mode" "$fingerprint_fixture" "$test_tmp/fingerprint.$mode"
-  gates=$(grep -c 'omarchy-hw-laptop-closed' "$test_tmp/fingerprint.$mode" || true)
-  (( gates == 1 )) || fail "polkit-1 $mode keeps one lid gate" "$(cat "$test_tmp/fingerprint.$mode")"
-  grep -A1 'omarchy-hw-laptop-closed' "$test_tmp/fingerprint.$mode" >"$test_tmp/fingerprint.gate"
-  if ! grep -q '\[success=1 default=ignore\]' "$test_tmp/fingerprint.gate" ||
-    ! grep -q 'pam_fprintd.so' "$test_tmp/fingerprint.gate"; then
-    fail "polkit-1 $mode keeps fingerprint's own success=1 gate over pam_fprintd.so" "$(cat "$test_tmp/fingerprint.$mode")"
-  fi
-done
-fingerprint_line=$(grep -n 'pam_fprintd.so' "$test_tmp/fingerprint.ask" | cut -d: -f1)
-face_line=$(grep -n 'pam_howdy.so' "$test_tmp/fingerprint.ask" | cut -d: -f1)
-(( fingerprint_line < face_line )) || fail "Ask first goes below fingerprint" "$(cat "$test_tmp/fingerprint.ask")"
-pass "the shared face and fingerprint gate becomes fingerprint's own success=1 gate"
-
-# Old setup re-run over the block puts its gate and emitter inside it.
-"$pair_add" --from "$test_tmp/sudo.vendor-ask" --print pam_howdy.so >"$test_tmp/sudo.rerun"
-"$compiler" --from "$test_tmp/polkit-1.vendor-ask" --print add face >"$test_tmp/polkit-1.rerun"
-for target in sudo polkit-1; do
-  ! cmp -s -- "$test_tmp/$target.vendor-ask" "$test_tmp/$target.rerun" ||
-    fail "$target: old setup changes an Ask first stack"
-  render "$target" ask "$test_tmp/$target.rerun" "$test_tmp/$target.repaired"
-  assert_same "$test_tmp/$target.vendor-ask" "$test_tmp/$target.repaired" "$target: Ask first repairs old setup run over the block"
-done
-pass "Ask first repairs a stack where old setup ran over the block"
 
 sed -E '/authtok-empty/s/default=[0-9]+\]/default=2]/' "$test_tmp/sudo.vendor-ask" >"$test_tmp/sudo.edited"
 ! cmp -s -- "$test_tmp/sudo.vendor-ask" "$test_tmp/sudo.edited" || fail "the hand edit changes the gate"
@@ -125,51 +90,19 @@ assert_refused sudo "$test_tmp/sudo.jump-upper" "a foreign jump typed AUTH above
 sed '/^auth[[:space:]]*include/i auth include omarchy-face-test-other' "$fixtures/sudo-vendor.pam" >"$test_tmp/sudo.include"
 assert_refused sudo "$test_tmp/sudo.include" "another include above the system-auth include is refused"
 # A face line that is no jump, which only the leftover check catches.
-sed '/^auth[[:space:]]*include/i auth optional pam_exec.so quiet /usr/local/lib/omarchy-face/omarchy-hw-ir-emitter' "$fixtures/sudo-legacy.pam" >"$test_tmp/sudo.stray"
+sed '/^auth[[:space:]]*include/i auth optional pam_exec.so quiet /usr/local/lib/omarchy-face/omarchy-hw-ir-emitter' "$fixtures/sudo-vendor.pam" >"$test_tmp/sudo.stray"
 assert_refused sudo "$test_tmp/sudo.stray" "a face line no shape accounts for is refused"
 pass "hand-edited gates, bare shared gates, stray face lines, and jumps or includes above the block are refused"
 
-# Fingerprint setup and removal around the block, through the tools that do
-# them: their output must stay a stack the writer reads as Ask first.
-"$pair_add" --from "$test_tmp/sudo.vendor-ask" --print pam_fprintd.so >"$test_tmp/sudo.ask-fingerprint"
-"$pair_drop" --from "$test_tmp/sudo.ask-fingerprint" --print pam_fprintd.so >"$test_tmp/sudo.ask-fingerprint-dropped"
-assert_same "$test_tmp/sudo.vendor-ask" "$test_tmp/sudo.ask-fingerprint-dropped" "sudo: pair-drop of pam_fprintd.so gives Ask first back"
-"$pair_add" --from "$fixtures/sudo-vendor.pam" --print pam_fprintd.so >"$test_tmp/sudo.fingerprint"
-render sudo ask "$test_tmp/sudo.fingerprint" "$test_tmp/sudo.fingerprint-ask"
-assert_same "$test_tmp/sudo.ask-fingerprint" "$test_tmp/sudo.fingerprint-ask" "sudo: Ask first and fingerprint commute"
-expect_shape sudo "$test_tmp/sudo.ask-fingerprint" ask
-pass "sudo: pair-add and pair-drop of pam_fprintd.so round-trip around the block"
-
-for method in fingerprint fido2; do
-  "$compiler" --from "$test_tmp/polkit-1.vendor-ask" --print add "$method" >"$test_tmp/polkit-1.ask-$method"
-  "$compiler" --from "$test_tmp/polkit-1.ask-$method" --print remove "$method" >"$test_tmp/polkit-1.ask-$method-removed"
-  assert_same "$test_tmp/polkit-1.vendor-ask" "$test_tmp/polkit-1.ask-$method-removed" "polkit-1: the compiler's remove $method gives Ask first back"
-  "$compiler" --from "$fixtures/polkit-1-vendor.pam" --print add "$method" >"$test_tmp/polkit-1.$method"
-  render polkit-1 ask "$test_tmp/polkit-1.$method" "$test_tmp/polkit-1.$method-ask"
-  assert_same "$test_tmp/polkit-1.ask-$method" "$test_tmp/polkit-1.$method-ask" "polkit-1: Ask first and $method commute"
-  expect_shape polkit-1 "$test_tmp/polkit-1.ask-$method" ask
-  pass "polkit-1: the compiler's add and remove $method round-trip around the block"
-done
-
-# Setup converts only what shape reads as legacy, ask or off, and asks
-# --print for the reason when it reads unknown. Old remove's pair-drop over
-# the block leaves five of its lines, which ask puts right.
-"$pair_drop" --from "$test_tmp/sudo.ask" --print pam_howdy.so >"$test_tmp/sudo.dropped"
-! cmp -s -- "$test_tmp/sudo.ask" "$test_tmp/sudo.dropped" || fail "old remove changes an Ask first stack"
-expect_shape sudo "$fixtures/sudo-legacy.pam" legacy
 expect_shape sudo "$fixtures/sudo-vendor.pam" off
 expect_shape sudo "$test_tmp/sudo.ask" ask
-expect_shape sudo "$test_tmp/sudo.rerun" legacy
-expect_shape sudo "$test_tmp/sudo.dropped" legacy
 expect_shape sudo "$test_tmp/sudo.edited" unknown
 expect_shape sudo "$test_tmp/sudo.stray" unknown
-expect_shape polkit-1 "$fingerprint_fixture" legacy
 expect_shape polkit-1 "$test_tmp/absent" off
 expect_shape polkit-1 "$test_tmp/polkit-1.ask" ask
 expect_shape polkit-1 "$test_tmp/polkit-1.bare-gate" unknown
-expect_shape lane "$fixtures/lane-legacy.pam" legacy
 expect_shape lane "$test_tmp/absent" off
-pass "shape reads ask, off, legacy and unknown back from the stacks"
+pass "shape reads ask, off and unknown back from the stacks"
 
 # Writes need root, and the root-directory checks need files owned by root:
 # a user namespace maps this user to root over a test root.
@@ -188,8 +121,8 @@ helpers=$test_root/usr/local/lib/omarchy-face
 # No /var/lib/omarchy: no package owns it, so the first write makes it.
 mkdir -p "$test_root/etc/pam.d" "$test_root/usr/lib/pam.d" "$test_root/usr/local/lib" "$test_root/var/lib" "$test_root/run/lock"
 chmod 755 "$test_root/etc/pam.d" "$test_root/usr/local" "$test_root/usr/local/lib" "$test_root/var/lib"
-cp "$fixtures/sudo-legacy.pam" "$test_root/etc/pam.d/sudo"
-cp "$fixtures/polkit-1-legacy.pam" "$test_root/etc/pam.d/polkit-1"
+cp "$fixtures/sudo-vendor.pam" "$test_root/etc/pam.d/sudo"
+cp "$fixtures/polkit-1-vendor.pam" "$test_root/etc/pam.d/polkit-1"
 cp "$fixtures/polkit-1-vendor.pam" "$test_root/usr/lib/pam.d/polkit-1"
 
 chmod 775 "$test_root/usr/local/lib"
@@ -211,15 +144,15 @@ pass "helpers install puts three 755 helpers in a 755 directory"
 as_root "$apply" --root "$test_root" sudo ask
 assert_same "$test_tmp/sudo.ask" "$test_root/etc/pam.d/sudo" "sudo ask writes the rendered stack"
 [[ $(stat -c %a "$test_root/etc/pam.d/sudo") == "644" ]] || fail "sudo is mode 644"
-assert_same "$fixtures/sudo-legacy.pam" "$state/sudo.previous" "sudo ask records the stack it replaces"
+assert_same "$fixtures/sudo-vendor.pam" "$state/sudo.previous" "sudo ask records the stack it replaces"
 [[ $(stat -c %a "$state") == "700" ]] || fail "the backup directory is mode 700"
 as_root "$apply" --root "$test_root" sudo restore
-assert_same "$fixtures/sudo-legacy.pam" "$test_root/etc/pam.d/sudo" "sudo restore puts the old stack back byte for byte"
+assert_same "$fixtures/sudo-vendor.pam" "$test_root/etc/pam.d/sudo" "sudo restore puts the old stack back byte for byte"
 [[ ! -e $state/sudo.previous ]] || fail "restore consumes the record"
 if as_root "$apply" --root "$test_root" sudo restore 2>/dev/null; then
   fail "restore with nothing recorded refuses"
 fi
-assert_same "$fixtures/sudo-legacy.pam" "$test_root/etc/pam.d/sudo" "a refused restore leaves sudo alone"
+assert_same "$fixtures/sudo-vendor.pam" "$test_root/etc/pam.d/sudo" "a refused restore leaves sudo alone"
 pass "sudo ask records what it replaced, and restore puts back exactly that once"
 
 as_root "$apply" --root "$test_root" polkit-1 ask

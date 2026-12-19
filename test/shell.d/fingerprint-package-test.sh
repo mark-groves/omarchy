@@ -101,14 +101,6 @@ if [[ ${LOCK_SETUP_UNKNOWN:-0} != "1" ]]; then
 fi
 STUB
 chmod +x "$scratch/bin/omarchy-apply-lock"
-cat > "$scratch/bin/omarchy-pam-pair-add" <<'STUB'
-#!/bin/bash
-echo pam-pair-add >> "$CALL_LOG"
-STUB
-cat > "$scratch/bin/omarchy-apply-polkit-pam" <<'STUB'
-#!/bin/bash
-echo apply-polkit-pam >> "$CALL_LOG"
-STUB
 # Without --terminal the command reaches for the desktop: the running shell,
 # then a floating terminal. Neither is ever the real one here.
 cat > "$scratch/bin/omarchy-shell" <<'STUB'
@@ -120,15 +112,14 @@ cat > "$scratch/bin/omarchy-launch-floating-terminal-with-presentation" <<'STUB'
 #!/bin/bash
 echo "terminal $*" >> "$CALL_LOG"
 STUB
+chmod +x "$scratch/bin/omarchy-shell" "$scratch/bin/omarchy-launch-floating-terminal-with-presentation"
 # The real PAM step skips sudo when it is already root, so a root run of this
 # test would edit the host's /etc/pam.d. Never the real one.
 cat > "$scratch/bin/omarchy-apply-fingerprint-pam" <<'STUB'
 #!/bin/bash
 echo "pam apply" >> "$CALL_LOG"
 STUB
-chmod +x "$scratch/bin/omarchy-apply-lock" "$scratch/bin/omarchy-pam-pair-add" "$scratch/bin/omarchy-apply-polkit-pam" \
-  "$scratch/bin/omarchy-shell" "$scratch/bin/omarchy-launch-floating-terminal-with-presentation" \
-  "$scratch/bin/omarchy-apply-fingerprint-pam"
+chmod +x "$scratch/bin/omarchy-apply-fingerprint-pam"
 
 export TEST_LOCK_PAM="$scratch/omarchy-lock-fingerprint"
 setup_script="$scratch/omarchy-security-fingerprint"
@@ -140,7 +131,7 @@ run_setup() {
   if OMARCHY_PATH="$scratch" "$setup_script" --terminal > "$scratch/output" 2>&1; then
     fail "setup stops on the simulated enrollment or installation failure"
   fi
-  if grep -Eq '^(pam |pam-pair-add$|apply-polkit-pam$|apply-lock$|Unexpected privileged call)' "$CALL_LOG"; then
+  if grep -Eq '^(pam |apply-lock$|Unexpected privileged call)' "$CALL_LOG"; then
     fail "setup does not change PAM or lock recovery after a failed enrollment, installation or verify"
   fi
 }
@@ -300,7 +291,7 @@ if INSTALLED=$'libfprint-git\nfprintd\nusbutils' SCAN_TYPE=press ENROLL_STATUS=0
   OMARCHY_PATH="$scratch" "$setup_script" --terminal > "$scratch/output" 2>&1; then
   fail "a failed verify fails setup" "$(cat "$scratch/output")"
 fi
-grep -qx verify "$CALL_LOG" && ! grep -Eq '^(pam |pam-pair-add$|apply-polkit-pam$|apply-lock$|Unexpected privileged call)' "$CALL_LOG" ||
+grep -qx verify "$CALL_LOG" && ! grep -Eq '^(pam |apply-lock$|Unexpected privileged call)' "$CALL_LOG" ||
   fail "a failed verify leaves PAM and the lock screen alone" "$(cat "$CALL_LOG")"
 pass "a failed verify fails setup, leaving PAM and the lock screen alone"
 
