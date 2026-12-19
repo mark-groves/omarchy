@@ -81,29 +81,16 @@ expect_fail() {
 }
 
 reset_env
-PR_HEAD_REF=i18n-sync
-PR_BASE_REF=quattro
-run_shape
-expect_pass "the translation sync is exempt from the file cap"
-
-PR_BASE_REF=dev
-run_shape
-expect_fail "the translation sync still has to target quattro" "A sync targets quattro. Retarget this pull request to quattro."
-
 printf '%s\n' '[{"number":9,"headRefName":"chore/upstream-sync-aaaa","baseRefName":"quattro"}]' >"$scratch/open-sync.json"
+PR_HEAD_REF=chore/upstream-sync-bbbb
 PR_BASE_REF=quattro
 PR_OPEN_JSON_FILE=$scratch/open-sync.json
 run_shape
-expect_pass "an open upstream sync does not block the translation sync"
-
-PR_HEAD_REF=chore/upstream-sync-bbbb
-run_shape
 expect_fail "a second upstream sync names the open one" "#9 chore/upstream-sync-aaaa -> quattro"
 
-printf '%s\n' '[{"number":9,"headRefName":"i18n-sync","baseRefName":"quattro"}]' >"$scratch/open-i18n.json"
-PR_OPEN_JSON_FILE=$scratch/open-i18n.json
+PR_BASE_REF=dev
 run_shape
-expect_pass "an open translation sync does not block an upstream sync"
+expect_fail "an upstream sync still has to target quattro" "A sync targets quattro. Retarget this pull request to quattro."
 
 reset_env
 topic quattro feat/fits-the-cap 40
@@ -127,11 +114,11 @@ run_shape
 expect_fail "legacy cursor/ sync prefix is no longer exempt from the file cap" "changes 41 files"
 
 reset_env
-topic quattro i18n-sync-extra 41
-PR_HEAD_REF=i18n-sync-extra
+topic quattro i18n-sync 41
+PR_HEAD_REF=i18n-sync
 PR_BASE_REF=quattro
 run_shape
-expect_fail "only the i18n-sync branch is the translation sync" "changes 41 files"
+expect_fail "i18n-sync is no longer exempt from the file cap" "changes 41 files"
 
 # A native stack three layers deep: quattro <- layer-1 <- layer-2 <- layer-3.
 reset_env

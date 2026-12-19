@@ -19,7 +19,7 @@ fail() {
 
 is_sync_ref() {
   local ref=$1
-  [[ $ref == chore/upstream-sync-* || $ref == "i18n-sync" ]]
+  [[ $ref == chore/upstream-sync-* ]]
 }
 
 ensure_commit() {
@@ -92,20 +92,16 @@ if is_sync_ref "$PR_HEAD_REF"; then
   if [[ $PR_BASE_REF != "quattro" ]]; then
     fail "A sync targets quattro. Retarget this pull request to quattro."
   fi
-  # The translation branch is its own job. An upstream import does not block
-  # it, and it does not block an upstream import.
-  if [[ $PR_HEAD_REF != "i18n-sync" ]]; then
-    sync_heads=$(jq -r --arg n "$PR_NUMBER" '
-      .[]
-      | select((.number | tostring) != $n)
-      | select(.headRefName | startswith("chore/upstream-sync-"))
-      | "#\(.number) \(.headRefName) -> \(.baseRefName)"
-    ' <<<"$open_json")
-    if [[ -n $sync_heads ]]; then
-      fail "Another sync is already open:
+  sync_heads=$(jq -r --arg n "$PR_NUMBER" '
+    .[]
+    | select((.number | tostring) != $n)
+    | select(.headRefName | startswith("chore/upstream-sync-"))
+    | "#\(.number) \(.headRefName) -> \(.baseRefName)"
+  ' <<<"$open_json")
+  if [[ -n $sync_heads ]]; then
+    fail "Another sync is already open:
 ${sync_heads}
 Push onto that branch, or wait until it merges."
-    fi
   fi
   printf 'ok - sync %s into %s\n' "$PR_HEAD_REF" "$PR_BASE_REF"
   exit 0
