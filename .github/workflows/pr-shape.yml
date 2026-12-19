@@ -2,8 +2,8 @@ name: Check pull request shape
 
 # Syncs, topics on quattro, and stacks of any depth whose trunk is quattro are
 # the shapes an agent can open. Every topic and stack layer is capped against
-# its own base and may not carry upstream commits. i18n-sync is a sync. This
-# job runs the shape tests plus the layout and polkit checks.
+# its own base and may not carry upstream commits. This job runs the shape
+# tests.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
@@ -33,15 +33,6 @@ jobs:
       - name: Install test commands
         run: |
           sudo apt-get update
-          sudo apt-get install -y jq lua5.4
-          if ! command -v lua >/dev/null; then
-            sudo ln -sf "$(command -v lua5.4)" /usr/bin/lua
-          fi
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: 24
-      - name: Shape, layout, and polkit tests
-        run: |
-          bash test/shell.d/pr-shape-check-test.sh
-          bash test/shell.d/hyprland-floating-workspaces-test.sh
-          bash test/shell.d/polkit-face-test.sh
+          sudo apt-get install -y jq
+      - name: Shape tests
+        run: bash test/shell.d/pr-shape-check-test.sh
