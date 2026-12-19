@@ -3,13 +3,13 @@ import QtQuick
 import Quickshell.Io
 import qs.Commons
 
-// Load the paint module once for polkit and lock. A volume module supplies
-// timing and a local texture. The shell owns all rendering code. The value
-// API below also handles plugins that return paths for the canvas.
+// Load the face module once for polkit and lock. A volume module supplies
+// timing and a local signed-distance-field texture. The shell owns all
+// rendering code.
 //
 // The plugin is handed nothing. Not an Item, not a window, not a drawing
 // context, not a QtObject belonging to the shell, not even the theme. It
-// receives four values and returns numbers.
+// supplies numbers and a sibling volume.png.
 //
 // That is the whole isolation story, and it is narrow on purpose. Measured on
 // Quickshell 0.3.1 / Qt 6.11.2, every softer boundary leaks: a plugin Item
@@ -40,19 +40,6 @@ QtObject {
   // Style.space scaling.
   readonly property int cardSide: 220
 
-  // The op level this host paints: 2 adds glow, additive blending and roles
-  // 3..5 (FaceCardPainter.js); 3 paints the card on a dark glass panel with
-  // every role resolved against it (FaceTheme.glass), so a plugin can design
-  // for lit-on-dark on any theme. Handed to the plugin as a plain number so
-  // it can degrade on an older host.
-  readonly property int opLevel: 3
-
-  // The quality level the next face card starts at (FaceChromeCanvas). It
-  // is a property of this machine and this plugin: each showing reads it as
-  // it begins, keeps it to the end, and leaves here the level its own frames
-  // call for. A new plugin starts again at full quality.
-  property int qualityLevel: 0
-
   property var api: null
   property string failure: ""
   property int revision: 0
@@ -62,7 +49,6 @@ QtObject {
   onSourceUrlChanged: {
     api = null
     failure = ""
-    qualityLevel = 0
     // Surfaces holding a result re-check on revision. A cleared source never
     // loads or rejects, so this is the only revision it will emit.
     revision++
@@ -143,8 +129,7 @@ QtObject {
       // this file, so it has no path to `root`, the FileView, or the registry.
       // qmllint disable literal-constructor
       var factory = new Function(
-        src + "\nreturn { frame: typeof frame === 'function' ? frame : null,"
-        + " volumeVersion: typeof volumeVersion === 'number' ? volumeVersion : 0,"
+        src + "\nreturn { volumeVersion: typeof volumeVersion === 'number' ? volumeVersion : 0,"
         + " holdMs: typeof holdMs === 'function' ? holdMs : null,"
         + " scanMs: typeof scanMs === 'function' ? scanMs : null,"
         + " resultMs: typeof resultMs === 'function' ? resultMs : null };")
@@ -155,8 +140,8 @@ QtObject {
       return
     }
 
-    if (!built || !built.frame || !built.holdMs) {
-      root.reject("does not export frame() and holdMs()")
+    if (!built || built.volumeVersion !== 1 || !built.holdMs) {
+      root.reject("does not declare volumeVersion = 1 and holdMs()")
       return
     }
 
@@ -171,25 +156,6 @@ QtObject {
     root.failure = why
     root.revision++
     console.warn("face chrome rejected,", why + ":", root.sourceUrl)
-  }
-
-  // One frame of draw ops, or an empty list. A plugin that throws is dropped
-  // rather than retried every repaint, so a broken plugin degrades to the
-  // first-party glyph instead of spamming the journal at 60 Hz.
-  function frame(size, state, clock, elapsed) {
-    if (!root.api) return []
-    try {
-      var spec = { state: state, clock: clock, elapsed: elapsed, host: root.opLevel }
-      var beat = root.resultMs(state)
-      // resultMs() drops a plugin that throws; stop here so the real cause stays in `failure`.
-      if (!root.api) return []
-      if (beat > 0) spec.resultMs = beat
-      var ops = root.api.frame(size, spec)
-      return ops && ops.length !== undefined ? ops : []
-    } catch (e) {
-      root.reject("threw while painting: " + e)
-      return []
-    }
   }
 
   // Optional: how much of the scanning sequence (typically its boot) a

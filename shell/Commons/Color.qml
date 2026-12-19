@@ -36,10 +36,6 @@ QtObject {
   property color warning: _paletteDefaults.warning
   property color muted: _paletteDefaults.muted
 
-  // Every "#rrggbb" key of the theme's colors.toml, by name. The face card
-  // derives its extra colour roles from it. Reassigned whole on each load.
-  property var palette: ({})
-
   // Flat dictionary of "section.key" -> raw string from shell.toml.
   // Reassigning this whole property is what makes surface bindings below
   // re-evaluate when the theme swaps; mutating it in place would not.
@@ -180,7 +176,6 @@ QtObject {
     urgent = nextUrgent
     warning = nextWarning
     muted = named.muted || named.color8 || foreground
-    palette = named
   }
 
   // Last theme-supplied and user-supplied shell.toml dicts, kept separate so

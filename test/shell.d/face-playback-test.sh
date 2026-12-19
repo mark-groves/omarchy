@@ -100,11 +100,6 @@ assert(/animationTicks \+= 1/.test(canvasQml), 'animation ticks are counted apar
 assert(/presentedSwaps \+= 1/.test(canvasQml), 'presented swaps are counted apart from animation ticks')
 assert(/face hold played/.test(canvasQml) && /swaps/.test(canvasQml) && /ticks/.test(canvasQml), 'a finished hold logs swap and tick counts')
 assert(!/creditSwap[\s\S]{0,80}onTriggered/.test(canvasQml) && !/onTriggered:[\s\S]{0,120}creditSwap/.test(canvasQml), 'a FrameAnimation tick does not credit the hold')
-assert(/canvas\.available/.test(canvasQml), 'a lost canvas context is not a presented frame')
-assert(!/Canvas\.Cooperative/.test(canvasQml) && (canvasQml.match(/renderStrategy: Canvas\.Threaded/g) || []).length === 2,
-  'both card layers rasterise off the thread that presents frames')
-assert(/inFlightSince > 0 && now - layer\.inFlightSince < root\.paintStallMs/.test(canvasQml) && /onPainted: root\.layerPainted\(sharpLayer\)/.test(canvasQml),
-  'each layer keeps one frame in flight instead of queueing every request')
 assert(/running: root\.holding && root\.presenting && root\.cyclePresented/.test(canvasQml)
   && /running: root\.holding && root\.presenting && !root\.cyclePresented/.test(canvasQml)
   && (canvasQml.match(/onTriggered: root\.finishResult\(/g) || []).length === 2,
@@ -113,15 +108,6 @@ assert(/presentedCeilingMs\(root\.holdMs\)/.test(canvasQml) && /stallCeilingMs\(
   'the ceilings follow the plugin hold')
 assert(/if \(root\.resultLatched \|\| !Playback\.isHeldState\(root\.cardState\)\) return/.test(canvasQml),
   'a hold plays once, whichever of frames or ceiling ends it')
-assert(/slowPaintMs/.test(canvasQml) && /sharp: 0\.5/.test(canvasQml) && /root\.resetQuality\(\)/.test(canvasQml),
-  'a slow raster steps the card down a quality level')
-assert(/root\.qualityLevel = Math\.max\(0, Math\.min\(root\.qualityLevels\.length - 1, FaceChrome\.qualityLevel\)\)/.test(canvasQml)
-  && /FaceChrome\.qualityLevel = level/.test(canvasQml),
-  'each showing starts at the quality level the card last settled on, shared by every surface')
-assert(/property int qualityLevel: 0/.test(chromeQml) && /onSourceUrlChanged: \{[\s\S]*?qualityLevel = 0/.test(chromeQml),
-  'a different plugin starts again at full quality')
-assert(/recoverSamples/.test(canvasQml) && /root\.setQuality\(root\.qualityLevel - 1\)/.test(canvasQml),
-  'a long run of fast frames steps the card back up')
 assert(/signal scanShown\(\)/.test(canvasQml) && /root\.cardState === "scanning" && !root\.scanShownLatched && root\.elapsed >= FaceChrome\.scanMs\(\)/.test(canvasQml)
   && /scanShownLatched = false/.test(canvasQml),
   'the card reports once per cycle when its scan has presented the plugin minimum, on presented frames')

@@ -88,9 +88,9 @@ ShellRoot {
     onTriggered: {
       try {
         if (!root.view) {
-          // A chrome plugin that draws nothing, so the card paints.
+          // A volume chrome module stub so the card paints.
           FaceChrome.api = {
-            frame: function() { return [] },
+            volumeVersion: 1,
             holdMs: function(state) { return state === "scanning" ? 0 : 300 },
             scanMs: function() { return 0 }
           }

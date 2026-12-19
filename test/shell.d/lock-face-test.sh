@@ -336,7 +336,7 @@ assert(
 )
 assert(
   /onFaceCardRevealedChanged: if \(faceCardRevealed\) faceCardEnter\.restart\(\)/.test(viewQml) &&
-    /onCyclePresentedChanged: if \(cyclePresented && glassLit\) root\.faceCardRevealed = true/.test(viewQml),
+    /onCyclePresentedChanged: if \(cyclePresented\) root\.faceCardRevealed = true/.test(viewQml),
   'the card fades in on its first presented frame, so a stuck frame is never shown'
 )
 assert(

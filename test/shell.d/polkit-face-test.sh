@@ -98,7 +98,6 @@ assert(!polkit.cardIsSquare('face') && !polkit.cardIsSquare('password') && polki
 assertEqual(polkit.chromeSlotKeyFor('password'), '', 'password card is not replaceable')
 assertEqual(polkit.chromeSlotKeyFor('face'), 'polkitFace', 'face card loads the polkitFace slot')
 assertDeepEqual(polkit.chromeSlotKeys(), ['polkitFace', 'polkitFingerprint'], 'validate and discovery share the card slot keys')
-assertEqual(polkit.CHROME_KIND, 'polkit-chrome', 'chrome plugins declare the unrecognized kind')
 assertEqual(polkit.chromeKindFor(polkit.pamStepsFromConfig(faceOnly), false), 'face', 'chrome kind follows the configured biometric')
 assertEqual(polkit.chromeKindFor(polkit.pamStepsFromConfig(faceOnly), true), 'password', 'closed lid has no chrome kind')
 
@@ -122,13 +121,13 @@ function source(plugins, enabled, failed, revision) {
 }
 
 const facePlugin = {
-  kinds: ['polkit-chrome'],
+  kinds: ['service', 'panel'],
   entryPoints: { polkitFace: 'FaceCardFrame.js' },
   __sourceDir: '/plugins/markgroves.polkit-face',
   __isFirstParty: false
 }
 const fingerprintPlugin = {
-  kinds: ['polkit-chrome'],
+  kinds: ['service', 'panel'],
   entryPoints: { polkitFingerprint: 'PolkitFingerprintCard.qml' },
   __sourceDir: '/plugins/acme.polkit-fingerprint',
   __isFirstParty: false
@@ -195,7 +194,7 @@ assertEqual(keyOnly.slot && keyOnly.slot.pluginId, 'markgroves.polkit-face', 'th
 
 const passwordSlot = polkit.cardPresentationFor(faceSteps, false, false, source({
   'acme.password': {
-    kinds: ['polkit-chrome'],
+    kinds: ['service'],
     entryPoints: { polkitPassword: 'Password.qml' },
     __sourceDir: '/plugins/acme.password'
   }
@@ -506,17 +505,9 @@ assert(/"omarchy-polkit-preview"/.test(previewWindow) && /keyboardFocus:\s*WlrKe
 assert(/preview:\s*true/.test(previewWindow), 'the preview window draws the preview card')
 assert(/function submit\(\) \{/.test(fakeQml) && !/TextInput|function submit\(\w/.test(fakeQml), 'the fake flow takes no answer')
 
-const painter = fs.readFileSync(path.join(root, 'shell/Commons/FaceCardPainter.js'), 'utf8')
-assert(
-  /function paint\(ctx, size, ops, palette, scale\)/.test(painter) && /function paintGlow\(ctx, size, ops, palette, scale\)/.test(painter),
-  'the host owns the painter and takes ops, not a plugin item'
-)
-assert(
-  /MAX_OPS/.test(painter) && /MAX_CMDS/.test(painter) && /MAX_GLOW_OPS/.test(painter) && /isFinite/.test(painter),
-  'the painter treats a returned frame as hostile input'
-)
-
 const chrome = fs.readFileSync(path.join(root, 'shell/Commons/FaceChrome.qml'), 'utf8')
+assert(fs.existsSync(path.join(root, 'shell/Ui/FaceVolume.qml')), 'the host owns the volume renderer')
+assert(/built\.volumeVersion !== 1/.test(chrome), 'FaceChrome requires volumeVersion = 1')
 assert(/new Function\(/.test(chrome) && !/\beval\(/.test(chrome), 'the plugin module is evaluated without capturing local scope')
 assert(/Math\.min\(ms, 2000\)/.test(chrome), 'a plugin cannot pin a credential dialog open')
 assert(

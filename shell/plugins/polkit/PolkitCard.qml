@@ -3,7 +3,6 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "PolkitModel.js" as PolkitModel
-import "../../Commons/FaceTheme.js" as FaceTheme
 
 // The polkit card as pixels: scrim, card, face area, captions, the password
 // field, the justification pill and the cancel pill. It reads everything from a
@@ -391,26 +390,6 @@ Item {
         visible: root.faceLayout
         enabled: false
 
-        // The glass the face card is drawn on, here before the first frame
-        // of art and after the last, so a scan starting or ending never
-        // changes the panel under it. Matches FaceChromeCanvas's own glass.
-        readonly property bool glass: FaceChrome.opLevel >= 3
-        readonly property var glassTheme: FaceTheme.glass(String(root.accent), String(root.foreground),
-          String(Commons.Color.polkit.textError), String(Commons.Color.background), Commons.Color.palette)
-
-        Rectangle {
-          anchors.fill: parent
-          visible: faceArea.glass && !faceCanvas.volumeOn
-          radius: Math.round(faceArea.width * 0.045)
-          border.width: Math.max(1, Math.round(faceArea.width / 220))
-          border.color: faceArea.glassTheme.edge
-          gradient: Gradient {
-            GradientStop { position: 0; color: Qt.tint(faceArea.glassTheme.panel, Qt.alpha(faceArea.glassTheme.edge, 0.55)) }
-            GradientStop { position: 0.45; color: faceArea.glassTheme.panel }
-            GradientStop { position: 1; color: faceArea.glassTheme.panel }
-          }
-        }
-
         // Run the shader's clock up to the first scan pose. Its sinusoidal
         // turn already eases to a stop. Hold there on return from a miss.
         FaceVolume {
@@ -430,7 +409,7 @@ Item {
           }
         }
 
-        // The idle mark for a canvas-only plugin or an empty slot.
+        // The idle mark for an empty slot or software rendering.
         Text {
           id: idleMark
           visible: !faceCanvas.volumeOn
@@ -438,7 +417,7 @@ Item {
           textFormat: Text.PlainText
           // md-face_recognition: a face in corner brackets, the face-ID mark.
           text: String.fromCodePoint(0xF0C7B)
-          color: faceArea.glass ? faceArea.glassTheme.roles[0] : root.accent
+          color: root.accent
           font.family: root.fontFamily
           font.pixelSize: Math.round(faceArea.width * 0.34)
           opacity: root.faceState === "idle" || !FaceChrome.ready ? 0.62 : 0
@@ -465,7 +444,6 @@ Item {
           accent: root.accent
           foreground: root.foreground
           errorColor: Commons.Color.polkit.textError
-          backdrop: root.background
           surface: root.preview ? "polkit-preview" : "polkit"
         }
       }
