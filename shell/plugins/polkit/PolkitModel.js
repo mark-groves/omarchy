@@ -8,12 +8,6 @@ var CHROME_BY_MODULE = {
   "pam_fprintd.so": { method: "fingerprint", lidGated: true }
 }
 
-// The kind a card plugin may declare. Discovery does not require it: the
-// slot key in entryPoints is the declaration, so a plugin can also carry the
-// service and panel kinds the plugin marketplace lists. Kept for manifests
-// that declare it and for omarchy-plugin-validate.
-var CHROME_KIND = "polkit-chrome"
-
 var CARD = {
   password: { glyph: "\uf023", hint: "Enter password", square: false, slot: "" },
   face: { glyph: "\uDB80\uDE08", hint: "Look at the camera", square: false, slot: "polkitFace" },
@@ -732,7 +726,6 @@ if (typeof module !== "undefined") {
     resolveChromeSlot: resolveChromeSlot,
     cardPresentationFor: cardPresentationFor,
     chromeSlotDiagnostic: chromeSlotDiagnostic,
-    CHROME_KIND: CHROME_KIND,
     glyphFor: glyphFor,
     hintFor: hintFor,
     cardIsSquare: cardIsSquare,

@@ -84,7 +84,6 @@ Window {
   function startVolume() {
     if (card.active) return
     Style.reduceMotion = true
-    FaceChrome.frameCalls = 0
     win.shownAt = Date.now()
     card.active = true
     card.playbackEpoch++
@@ -96,8 +95,6 @@ Window {
     interval: 1100
     onTriggered: {
       win.report("volume")
-      console.log("RESULT layers frames=" + FaceChrome.frameCalls
-        + " raster=" + Number(!!card.canvas || card.glowOn))
       Style.reduceMotion = false
       win.checkHandoff("recognized", 1542)
     }

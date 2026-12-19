@@ -289,13 +289,11 @@ Item {
         presentEpoch: root.lockPresentEpoch
         active: !root.displaysBlank && (root.inputEnabled || root.faceScanning)
         onResultPlayed: root.faceResultPlayed()
-        onCyclePresentedChanged: if (cyclePresented && glassLit) root.faceCardRevealed = true
-        onGlassLitChanged: if (cyclePresented && glassLit) root.faceCardRevealed = true
+        onCyclePresentedChanged: if (cyclePresented) root.faceCardRevealed = true
         onScanShown: root.faceScanShown()
         accent: Commons.Color.lock.borderActive
         foreground: Commons.Color.lock.text
         errorColor: Commons.Color.lock.textError
-        backdrop: Commons.Color.lock.background
         surface: root.faceSurface
       }
 

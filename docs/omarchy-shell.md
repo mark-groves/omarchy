@@ -50,7 +50,7 @@ wait).
 | `menu`       | Summoned menu surface                          |
 | `service`    | Headless singleton, no UI                      |
 
-A third-party plugin may also carry an extra `entryPoints.polkitFace` (or `polkitFingerprint`) key, found by the key alone, and may declare the unrecognized kind `polkit-chrome` with it. The host creates no instance for that key and does not load the entry point into the authentication card as QML. See [polkit chrome slot](polkit-chrome-slot.md).
+A third-party plugin may also carry an extra `entryPoints.polkitFace` (or `polkitFingerprint`) key, found by the key alone. The host creates no instance for that key and does not load the entry point into the authentication card as QML. See [polkit chrome slot](polkit-chrome-slot.md).
 
 Only one full bar option is active at a time. The built-in `omarchy.bar` is
 used when `bar.id` is omitted or when a selected third-party bar cannot load.
