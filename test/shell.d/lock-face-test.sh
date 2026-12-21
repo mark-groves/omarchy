@@ -38,7 +38,7 @@ assert(
 )
 
 assert(
-  /if \(root\.lockRequested && !root\.authenticatingPassword && !root\.faceAuthenticating && !root\.faceHolding\) root\.runBlank\(\)/.test(serviceQml),
+  /if \(root\.lockRequested && !root\.authenticatingPassword && !root\.fingerprintHoldsDisplay && !root\.faceAuthenticating && !root\.faceHolding\) root\.runBlank\(\)/.test(serviceQml),
   'a password, face check, or face hold in flight stops the blank timer'
 )
 
