@@ -861,9 +861,6 @@
   "install.windows": {
     "label": "Windows"
   },
-  "install.phone": {
-    "label": "Phone"
-  },
   "install.aur": {
     "label": "AUR"
   },
@@ -1259,9 +1256,6 @@
   },
   "remove.windows": {
     "label": "Windows"
-  },
-  "remove.phone": {
-    "label": "Phone"
   },
   "remove.preinstalls": {
     "label": "Preinstalls"
