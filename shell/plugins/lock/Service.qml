@@ -169,6 +169,8 @@ Item {
   readonly property bool authenticating: authenticatingPassword || fingerprintAuthenticating || faceAuthenticating
   // A prompt clears the unavailable notice before the attempt finishes.
   readonly property bool fingerprintUnavailable: FingerprintModel.isUnavailable(fingerprintProbeStreak) || (fingerprintConfigured && (!fingerprintAttemptReachedDevice || fingerprintAttemptFastError) && FingerprintModel.isUnavailable(fingerprintUnreachedStreak))
+  // Enrollment alone does not mean this PAM conversation owns the reader.
+  readonly property bool fingerprintReady: fingerprintConfigured && fingerprintAuthenticating && fingerprintAttemptReachedDevice && !fingerprintAttemptFastError
 
   function realScreenCount() {
     var screens = Quickshell.screens || []
@@ -224,9 +226,8 @@ Item {
   function recoverStrandedLock() {
     if (!strandedLock || currentlyLocked() || !passwordPamConfigured) return
 
-    strandedLock = false
     logEvent("lock-stranded: recovering")
-    beginLock()
+    if (beginLock()) strandedLock = false
   }
 
   function refreshBackground() {
@@ -370,6 +371,10 @@ Item {
     resetAuthenticationState()
     idleBlankTimer.stop()
     sessionLock.locked = false
+    // A successful authentication of our own lock resolves startup uncertainty,
+    // including discovery that exhausted its retry budget before this lock.
+    strandedLock = false
+    strandedLockResolved = true
     syncSessionLocked()
     logEvent("unlocked")
     runWake()
@@ -1045,6 +1050,7 @@ Item {
         onFaceCancelRequested: root.cancelFaceRequest("escape")
         onFaceResultPlayed: root.completeFacePlayback()
         onFaceScanShown: root.noteFaceScanShown()
+        fingerprintReady: root.fingerprintReady
         fingerprintScanning: root.fingerprintScanning
         fingerprintRejected: root.fingerprintRejected
         fingerprintRejectCount: root.fingerprintRejectCount
@@ -1098,6 +1104,8 @@ Item {
       // A face run shows the face lane whatever this machine has set up.
       fingerprintConfigured: !previewFaceDriver.driven && (root.fingerprintConfigured || root.fingerprintUnavailable)
       fingerprintUnavailable: !previewFaceDriver.driven && root.fingerprintUnavailable
+      // Preview does not start a PAM conversation.
+      fingerprintReady: !previewFaceDriver.driven && root.fingerprintConfigured
       fingerprintScanning: false
       fingerprintRejected: false
       faceConfigured: root.faceConfigured || previewFaceDriver.driven
@@ -1547,13 +1555,13 @@ Item {
     // $PPID is this shell: a crash re-execs in place, so its pid is the one to skip.
     command: ["bash", "-c", "omarchy-hyprland-session-lock-stranded \"$PPID\""]
     onExited: function(exitCode) {
-      // No output to read the lock off yet.
-      if (exitCode === 2) return
+      // An undetermined or failed probe must not open the Polkit gate.
+      if (exitCode !== 0 && exitCode !== 1) return
 
-      root.strandedLockResolved = true
-
-      // A lock taken while this was in flight is this shell's own.
+      // Publish the result before resolving discovery so a stranded session
+      // never looks unlocked to synchronous authentication observers.
       root.strandedLock = exitCode === 0 && !root.currentlyLocked()
+      root.strandedLockResolved = true
       root.recoverStrandedLock()
     }
   }
@@ -1827,8 +1835,8 @@ Item {
   onPasswordPamConfiguredChanged: {
     if (!passwordPamConfigured) return
 
-    strandedLock = false
     strandedLockResolved = false
+    strandedLock = false
     strandedLockRetryTimer.rearm()
     checkStrandedLock()
   }
@@ -1876,6 +1884,7 @@ Item {
         fingerprintUnavailable: root.fingerprintUnavailable,
         face: root.faceConfigured,
         laptopClosed: root.laptopClosed,
+        fingerprintReady: root.fingerprintReady,
         authenticating: root.authenticating,
         faceState: root.faceState,
         faceRequested: root.faceRequested,

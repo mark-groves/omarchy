@@ -33,6 +33,7 @@ Item {
   // Set by the lock service once a face match has played: everything over
   // the wallpaper fades out before the session lock is released.
   property bool unlocking: false
+  property bool fingerprintReady: false
   // The reader has a finger and is matching it.
   property bool fingerprintScanning: false
   // The reader has just rejected a finger.
@@ -478,7 +479,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: inputField.borderRight + 18
         anchors.verticalCenter: parent.verticalCenter
-        visible: root.fingerprintConfigured
+        visible: root.fingerprintConfigured && (root.fingerprintReady || root.fingerprintRejected || root.fingerprintUnavailable)
         text: root.fingerprintUnavailable ? "󰺱" : "󰈷"
         // Red for a reader the shell can't reach, and for a moment after a
         // finger it rejected; bright while it matches one.

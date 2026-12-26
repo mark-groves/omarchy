@@ -6,6 +6,8 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
 
 run_node_test <<'JS'
 const polkit = requireFromRoot('shell/plugins/polkit/PolkitModel.js')
+const fs = require('fs')
+const vm = require('vm')
 
 assert(polkit.promptLooksFingerprint('Swipe your finger'), 'polkit detects fingerprint prompts')
 assert(polkit.promptLooksFingerprint('fprintd verification'), 'polkit detects fprint prompts')
@@ -134,11 +136,63 @@ auth required pam_unix.so
   'polkit reports no fingerprint when pam_fprintd is absent'
 )
 
+// Exercise the production private store with observable lock-state producers.
+// A clone id must work too; this boundary cannot depend on the built-in id.
+const store = vm.createContext({})
+vm.runInContext(fs.readFileSync(path.join(root, 'shell/services/AuthServiceStore.js'), 'utf8'), store)
+function lockSource(blocked) {
+  const listeners = new Set()
+  const signal = { connect(fn) { listeners.add(fn) }, disconnect(fn) { listeners.delete(fn) } }
+  return {
+    lockRequested: false,
+    strandedLock: false,
+    strandedLockResolved: !blocked,
+    currentlyLocked() { return this.lockRequested },
+    lockRequestedChanged: signal,
+    lockedChanged: signal,
+    strandedLockChanged: signal,
+    strandedLockResolvedChanged: signal,
+    setBlocked(value) {
+      this.strandedLockResolved = true
+      this.lockRequested = value
+      for (const fn of listeners) fn()
+    },
+    destroy() {}
+  }
+}
+const agent = { authenticationBlocked: true, destroy() {} }
+const lock = lockSource(true)
+store.put('custom.polkit', agent)
+assert(agent.authenticationBlocked, 'Polkit fails closed before a lock service is available')
+store.put('custom.lock', lock)
+assert(agent.authenticationBlocked, 'Polkit stays blocked while startup lock discovery is unresolved')
+lock.setBlocked(false)
+assert(!agent.authenticationBlocked, 'Polkit opens after lock discovery confirms an unlocked session')
+lock.setBlocked(true)
+assert(agent.authenticationBlocked, 'locking immediately blocks an existing Polkit agent')
+const queuedAgent = { authenticationBlocked: true, destroy() {} }
+store.put('other.polkit', queuedAgent)
+assert(queuedAgent.authenticationBlocked, 'an agent loaded during locking starts blocked')
+lock.setBlocked(false)
+assert(!agent.authenticationBlocked && !queuedAgent.authenticationBlocked, 'unlock reopens all retained agents')
+const otherLock = lockSource(true)
+store.put('other.lock', otherLock)
+assert(agent.authenticationBlocked, 'any retained locked service keeps authorization blocked')
+store.destroy('other.lock')
+assert(!agent.authenticationBlocked, 'removing a second lock preserves the remaining unlocked state')
+store.destroy('custom.lock')
+assert(agent.authenticationBlocked && queuedAgent.authenticationBlocked, 'losing the lock service fails closed')
+lock.setBlocked(false)
+assert(agent.authenticationBlocked, 'a removed lock cannot reopen authorization through a stale signal')
+const replacement = lockSource(true)
+store.put('custom.lock', replacement)
+store.put('custom.lock', lockSource(false))
+replacement.setBlocked(true)
+assert(!agent.authenticationBlocked, 'replacing a lock disconnects the old state producer')
+
 // Esc, a finished auth, and a finished drive unlock must not hold the card
 // behind a close timer. A polkit result still plays its face exit, which
 // already released the keyboard; a drive waiting on that card takes it now.
-const fs = require('fs')
-const vm = require('vm')
 const controllerSource = fs.readFileSync(path.join(root, 'shell/plugins/polkit/PolkitController.qml'), 'utf8')
 assert(!/id:\s*closeTimer/.test(controllerSource), 'the password card does not keep a close timer')
 assert(!polkit.faceLaneWantsKeyboard({ outcome: 'cancelled', phase: 'closing' }), 'a polkit result releases the keyboard as soon as it has an outcome')
@@ -370,3 +424,8 @@ multiline_raw="/usr/bin/sh -c $multiline_script"
 multiline_shown="${multiline_raw:0:38} ... ${multiline_raw: -37}"
 [[ $(requester "$multiline_shown") == $'agy\tAntigravity\t1' ]] || fail "polkit still recognizes the agent behind a multi-line pkexec command"
 pass "polkit still recognizes the agent behind a multi-line pkexec command"
+
+require_quickshell "Polkit cancellation lifecycle"
+(
+  run_qml_fixture polkit-authentication-gate "Polkit gate cancels active and newly arriving locked requests"
+)
