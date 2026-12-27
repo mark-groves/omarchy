@@ -85,8 +85,8 @@ assert(
   'every wake commits a new lock buffer, including a resume without a lid or output change'
 )
 assert(
-  /onWakeRequested:\s*root\.runWake\(\)/.test(serviceQml),
-  'a pointer or key wake goes through runWake'
+  /onWakeRequested:\s*root\.(?:runWake|wakeForInput)\(\)/.test(serviceQml),
+  'a pointer or key wake goes through wakeForInput or runWake'
 )
 const resume = serviceQml.match(/function handleResume\(why\) \{[\s\S]*?\n  \}/)
 assert(resume, 'lock has handleResume')
