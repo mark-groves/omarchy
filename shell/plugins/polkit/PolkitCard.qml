@@ -352,6 +352,7 @@ Item {
       anchors.horizontalCenterOffset: root.current ? root.controller.shakeOffset : 0
       color: root.background
       borderSpec: root.borderSpec
+      texture: Border.texture("polkit")
       padding: root.contentMargin
 
       MouseArea {
