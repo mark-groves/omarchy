@@ -347,6 +347,18 @@ require_root_directory() {
     refuse "$1 is not a root-owned directory with mode $2"
 }
 
+prepare_private_root_directory() {
+  local path=$1 parent=$2
+
+  omarchy_security_assert_root_directory "$parent" 755 || return 1
+  if [[ -e $path || -L $path ]]; then
+    omarchy_security_assert_root_directory "$path" 700
+  else
+    install -d -o root -g root -m 0700 -- "$path" || return 1
+    omarchy_security_assert_root_directory "$path" 700
+  fi
+}
+
 # A new name in the same directory, renamed over the old one: a reader sees
 # the old file or the new one, never half of either.
 replace_file() {
@@ -366,7 +378,7 @@ record_previous() {
   if is_absent "$root/var/lib/omarchy"; then
     install -d -o root -g root -m 0755 -- "$root/var/lib/omarchy"
   fi
-  omarchy_security_prepare_private_root_directory "$state" "$root/var/lib/omarchy" ||
+  prepare_private_root_directory "$state" "$root/var/lib/omarchy" ||
     refuse "$state must be a root-owned 0700 directory under a root-owned 755 $root/var/lib/omarchy"
   if is_absent "$file"; then
     : >"$work/absent"
