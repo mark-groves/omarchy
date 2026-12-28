@@ -486,7 +486,6 @@ Item {
   function noteSleepRequested() {
     if (!lockRequested) return
     holdFaceForSleep()
-    if (!fingerprintPaused) return
     // logind holds a suspend for its inhibitor delay, at most 15 seconds here.
     fingerprintResumeTimer.ticksLeft = 20
     fingerprintResumeTimer.lastTickMs = Date.now()
@@ -1324,7 +1323,7 @@ Item {
         // opening the lid is no input that would light it. A wake already
         // running stays queued, the same as a key or a click.
         root.runWake(idleBlankTimer.resumeMs)
-      } else if (slept || !root.fingerprintPaused || --ticksLeft <= 0) {
+      } else if (slept || --ticksLeft <= 0) {
         stop()
       }
     }
@@ -1856,8 +1855,9 @@ Item {
     function lock(): string {
       if (!root.passwordPamConfigured) return "missing-pam"
       // omarchy-system-sleep-lock asks for the lock before every suspend.
-      if (root.currentlyLocked()) root.noteSleepRequested()
       if (!root.currentlyLocked() && !root.beginLock()) return "failed"
+      // The panel can still blank between this request and the suspend.
+      root.noteSleepRequested()
       return "ok"
     }
 
