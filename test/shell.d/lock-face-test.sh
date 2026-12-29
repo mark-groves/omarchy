@@ -201,7 +201,16 @@ assert(
   matchWait && /root\.playFaceMatch\(\)/.test(matchWait[0]) && /faceMatchWaitTimer\.interval = scanMs \+ 1500/.test(serviceQml),
   'a card that never finishes its scan cannot hold an approved unlock past a wall-clock ceiling'
 )
-assert(/if \(facePendingMatch\) return/.test(serviceQml), 'no new scan starts over a match that is waiting to play')
+assert(
+  /objectName:\s*"lockMark"[\s\S]{0,400}?opacity:\s*root\.faceCardShown \|\| root\.unlocking \? 0 : 1/.test(viewQml) &&
+    /objectName:\s*"lockClock"[\s\S]{0,400}?opacity:\s*\(!root\.cornerClock && root\.faceCardShown\) \|\| root\.unlocking \? 0 : 1/.test(viewQml),
+  'centered clock and splash artwork yield to the face card while the corner clock stays visible'
+)
+
+assert(
+  /if \(facePendingMatch\) return/.test(serviceQml),
+  'no new scan starts over a match that is waiting to play'
+)
 assert(
   /root\.faceScanSeen = false\s*\n\s*root\.facePlaybackEpoch \+= 1/.test(settle[0]),
   'a resume replays the scan from its boot instead of counting what played before the suspend'

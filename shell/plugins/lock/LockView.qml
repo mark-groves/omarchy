@@ -264,6 +264,16 @@ Item {
       scale: item ? Util.clamp((inputField.y - 16) / Math.max(1, item.markBottom), 0, 1) : 1
       anchors.fill: parent
       active: root.splash && root.loadBackground
+      // Fade out in half the face card's entrance so splash art does not clash behind it.
+      opacity: root.faceCardShown || root.unlocking ? 0 : 1
+      Behavior on opacity {
+        id: lockMarkFade
+        enabled: !Style.reduceMotion
+        OpacityAnimator {
+          duration: Style.duration(lockMarkFade.targetValue > 0 ? 180 : 90)
+          easing.type: Easing.OutCubic
+        }
+      }
       source: Util.fileUrl(Quickshell.env("OMARCHY_PATH") + "/default/splash/ui/Mark.qml")
       onLoaded: {
         item.asynchronous = true
@@ -278,6 +288,17 @@ Item {
       readonly property real screenSize: Math.min(root.width, root.height)
 
       visible: root.cornerClock || root.layout === "clock"
+      // The centered clock shares the space above the password field with the face card;
+      // the corner clock stays clear of it.
+      opacity: (!root.cornerClock && root.faceCardShown) || root.unlocking ? 0 : 1
+      Behavior on opacity {
+        id: lockClockFade
+        enabled: !Style.reduceMotion
+        OpacityAnimator {
+          duration: Style.duration(lockClockFade.targetValue > 0 ? 180 : 90)
+          easing.type: Easing.OutCubic
+        }
+      }
       readonly property int margin: Math.round(screenSize * 0.05)
       x: !root.cornerClock ? Math.round((root.width - width) / 2) : Commons.I18n.rightToLeft ? root.width - width - margin : margin
       y: root.cornerClock ? root.height - height - margin : Math.round(root.height / 4 - height / 2)
