@@ -911,6 +911,9 @@
   "install.ai.cli": {
     "label": "CLI"
   },
+  "install.ai.service": {
+    "label": "Service"
+  },
   "install.service": {
     "label": "Service"
   },
@@ -1142,6 +1145,15 @@
   "install.ai.cli.antigravity": {
     "label": "Antigravity"
   },
+  "install.ai.service.claude": {
+    "label": "Claude Code"
+  },
+  "install.ai.service.codex": {
+    "label": "Codex"
+  },
+  "install.ai.service.antigravity": {
+    "label": "Antigravity"
+  },
   "install.ai.cli.copilot": {
     "label": "GitHub Copilot"
   },
@@ -1320,6 +1332,10 @@
     "label": "CLI",
     "title": "Remove"
   },
+  "remove.ai.service": {
+    "label": "Service",
+    "title": "Remove"
+  },
   "remove.dictation": {
     "label": "Dictation"
   },
@@ -1477,6 +1493,15 @@
     "label": "Amp"
   },
   "remove.ai.cli.antigravity": {
+    "label": "Antigravity"
+  },
+  "remove.ai.service.claude": {
+    "label": "Claude Code"
+  },
+  "remove.ai.service.codex": {
+    "label": "Codex"
+  },
+  "remove.ai.service.antigravity": {
     "label": "Antigravity"
   },
   "remove.ai.cli.copilot": {
