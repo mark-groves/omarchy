@@ -111,3 +111,18 @@ echo '{"mine":{"dock":{"visibility":"always"},"bar":{"position":"left"}},"other"
 env -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$HOME" OMARCHY_PATH="$ROOT" PATH="$ROOT/bin:$PATH" omarchy-dock defaults >/dev/null 2>&1 || fail "dock defaults works without a shell"
 [[ $(<"$state/theme-layout-edits.json") == '{"mine":{"bar":{"position":"left"}},"other":{"dock":{"visibility":"always"}}}' ]] || fail "dock defaults drops the changes to this theme's dock" "$(<"$state/theme-layout-edits.json")"
 pass "dock defaults drops the changes to this theme's dock, with no shell running"
+
+mkdir -p "$HOME/.config/omarchy"
+cat >"$HOME/.config/omarchy/shell.json" <<'JSON'
+{"version":1,"plugins":[],"lock":{"layout":"clock","blur":false,"face":"automatic"}}
+JSON
+env -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$HOME" OMARCHY_PATH="$ROOT" PATH="$ROOT/bin:$PATH" omarchy-lock-screen defaults >/dev/null 2>&1 || fail "lock screen defaults works without a shell"
+[[ $(jq -c '.lock' "$HOME/.config/omarchy/shell.json") == '{"face":"automatic"}' ]] || fail "lock screen defaults preserves lock.face while dropping layout and blur" "$(cat "$HOME/.config/omarchy/shell.json")"
+pass "lock screen defaults preserves lock.face while dropping layout and blur"
+
+cat >"$HOME/.config/omarchy/shell.json" <<'JSON'
+{"version":1,"plugins":[],"lock":{"layout":"clock","blur":false}}
+JSON
+env -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$HOME" OMARCHY_PATH="$ROOT" PATH="$ROOT/bin:$PATH" omarchy-lock-screen defaults >/dev/null 2>&1 || fail "lock screen defaults drops empty lock section"
+[[ $(jq -r 'has("lock")' "$HOME/.config/omarchy/shell.json") == "false" ]] || fail "lock screen defaults drops lock when no other keys remain" "$(cat "$HOME/.config/omarchy/shell.json")"
+pass "lock screen defaults drops lock when no other keys remain"

@@ -25,6 +25,6 @@ case "$setting:$value" in
   blur:on) commit "$NORMALIZE | .lock = ((.lock | object_or_empty) + {blur: true})" ;;
   blur:off) commit "$NORMALIZE | .lock = ((.lock | object_or_empty) + {blur: false})" ;;
   blur:*) fail "blur must be on or off" ;;
-  defaults:) commit_defaults lock "$NORMALIZE | del(.lock)" ;;
+  defaults:) commit_defaults lock "$NORMALIZE | if (.lock | type) == \"object\" then .lock |= del(.layout, .blur) | if (.lock | length) == 0 then del(.lock) else . end else del(.lock) end" ;;
   *) fail "usage: omarchy lock screen layout [field|clock|corner|splash] | blur [on|off] | defaults" ;;
 esac
