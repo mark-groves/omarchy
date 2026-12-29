@@ -112,6 +112,11 @@ env -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$HOME" OMARCHY_PATH="$ROOT" PATH="$ROOT/
 [[ $(<"$state/theme-layout-edits.json") == '{"mine":{"bar":{"position":"left"}},"other":{"dock":{"visibility":"always"}}}' ]] || fail "dock defaults drops the changes to this theme's dock" "$(<"$state/theme-layout-edits.json")"
 pass "dock defaults drops the changes to this theme's dock, with no shell running"
 
+echo '{"mine":{"lock":{"layout":"corner","blur":false}},"other":{"lock":{"layout":"corner"}}}' >"$state/theme-layout-edits.json"
+env -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$HOME" OMARCHY_PATH="$ROOT" PATH="$ROOT/bin:$PATH" omarchy-lock-screen layout theme >/dev/null 2>&1 || fail "the theme's lock screen comes back without a shell"
+[[ $(<"$state/theme-layout-edits.json") == '{"mine":{"lock":{"blur":false}},"other":{"lock":{"layout":"corner"}}}' ]] || fail "only the layout picked over this theme's lock screen is dropped" "$(<"$state/theme-layout-edits.json")"
+pass "only the layout picked over this theme's lock screen is dropped"
+
 mkdir -p "$HOME/.config/omarchy"
 cat >"$HOME/.config/omarchy/shell.json" <<'JSON'
 {"version":1,"plugins":[],"lock":{"layout":"clock","blur":false,"face":"automatic"}}
