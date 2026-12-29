@@ -1067,6 +1067,7 @@ Item {
         displaysBlank: root.displaysBlank
         now: root.now
         config: root.lockConfig
+        shades: root.backgroundService?.shades ?? null
         timeFormat: root.timeFormat
         passwordText: root.enteredPassword
         onPasswordTextEdited: function(password) {
@@ -1138,6 +1139,7 @@ Item {
       displaysBlank: root.displaysBlank
       now: root.now
       config: root.lockConfig
+      shades: root.backgroundService?.shades ?? null
       timeFormat: root.timeFormat
       passwordText: ""
     }
