@@ -139,10 +139,44 @@ assert(
   /function holdFaceForSleep\(\) \{[\s\S]*?if \(faceHolding \|\| facePendingMatch\) \{[\s\S]*?faceHolding = false\s*facePendingMatch = false\s*faceUnlockCeiling\.stop\(\)\s*faceMatchWaitTimer\.stop\(\)\s*faceUnlocking = false\s*faceUnlockFade\.stop\(\)[\s\S]*?\}\s*cancelFaceRequest\("sleep"\)/.test(serviceQml),
   'a suspend drops a held or waiting result, or a match already fading out, so nothing is stranded across the resume and the lock stays'
 )
-assert(
-  /function noteSleepRequested\(\) \{\s*if \(!lockRequested\) return\s*holdFaceForSleep\(\)/.test(serviceQml),
-  'every pre-suspend lock request holds face, with or without a fingerprint reader'
-)
+{
+  const vm = require('vm')
+  const bodyAfter = (source, marker) => {
+    const start = source.indexOf(marker)
+    assert(start >= 0, 'missing ' + marker)
+    const open = source.indexOf('{', start)
+    let depth = 1
+    for (let end = open + 1; end < source.length; end++) {
+      if (source[end] === '{') depth++
+      else if (source[end] === '}') depth--
+      if (depth === 0) return source.slice(open + 1, end)
+    }
+    throw new Error('unterminated ' + marker)
+  }
+  const noteFn = serviceQml.match(/function noteSleepRequested\([^)]*\) \{[\s\S]*?\n  \}/)
+  assert(noteFn, 'lock has noteSleepRequested')
+  const state = {
+    Date,
+    passwordPamConfigured: true,
+    lockRequested: false,
+    holds: 0,
+    restarts: 0,
+    fingerprintResumeTimer: { ticksLeft: 0, lastTickMs: 0, restart() { state.restarts++ } },
+    currentlyLocked() { return state.lockRequested },
+    beginLock() { state.lockRequested = true; return true },
+    holdFaceForSleep() { state.holds++ }
+  }
+  state.root = state
+  vm.runInNewContext(noteFn[0], state)
+  const lockIpc = () => vm.runInNewContext('(function() {' + bodyAfter(serviceQml, 'function lock(): string') + '})()', state)
+  assertEqual(lockIpc(), 'ok', 'initial lock succeeds')
+  assertEqual(state.holds, 0, 'an initial lock does not hold face for sleep')
+  assertEqual(state.restarts, 1, 'an initial lock still arms the sleep watch')
+  assertEqual(lockIpc(), 'ok', 'a repeat lock while already locked succeeds')
+  assertEqual(state.holds, 1, 'a pre-suspend lock request while locked holds face, with or without a fingerprint reader')
+  state.noteSleepRequested()
+  assertEqual(state.holds, 2, 'calling noteSleepRequested directly holds face for sleep')
+}
 const watch = serviceQml.match(/id:\s*sleepResumeWatch[\s\S]*?onTriggered:\s*\{[\s\S]*?\n    \}/)
 assert(
   watch && /root\.handleResume\("sleep"\)/.test(watch[0]) && /faceAwaitingResume = false/.test(watch[0]),

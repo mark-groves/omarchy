@@ -48,11 +48,14 @@ Item {
   // (faceScanSeen) or faceMatchWaitTimer runs out, whichever is first.
   property bool facePendingMatch: false
   property bool faceScanSeen: false
+  // A clone of this plugin gets lockConfig in place of the whole shellConfig.
+  readonly property var lockConfig: {
+    var config = shell && (shell.shellConfig ? shell.shellConfig.lock : shell.lockConfig)
+    return Util.isPlainObject(config) ? config : ({})
+  }
   // shell.json lock.face: "request" (the default) keeps the camera off and the
   // card hidden until the user asks with the face button, Space or Enter on
   // an empty field; "automatic" scans whenever the lock is up and lit.
-  readonly property var lockConfig: shell && shell.shellConfig && Util.isPlainObject(shell.shellConfig.lock)
-    ? shell.shellConfig.lock : ({})
   readonly property bool faceOnRequest: String(lockConfig.face || "request") !== "automatic"
   // The user asked for a scan and the attempt (quiet retries included) is
   // still theirs. Cleared by a miss, typing, a blank or a suspend.
@@ -135,11 +138,6 @@ Item {
   property bool strandedLock: false
   property bool strandedLockResolved: false
 
-  // A clone of this plugin gets lockConfig in place of the whole shellConfig.
-  readonly property var lockConfig: {
-    var config = shell && (shell.shellConfig ? shell.shellConfig.lock : shell.lockConfig)
-    return Util.isPlainObject(config) ? config : ({})
-  }
   readonly property string timeFormat: ClockFormat.timeFormat(shell && shell.barConfig)
   readonly property date now: clockLoader.item ? clockLoader.item.date : new Date()
 
@@ -491,9 +489,9 @@ Item {
   // panel and the reader come back once a sleep is seen; the blank countdown
   // then takes both away again if nothing else happens. The idle service
   // repeats the same request without sleeping, so the sleep has to be seen.
-  function noteSleepRequested() {
+  function noteSleepRequested(wasLocked) {
     if (!lockRequested) return
-    holdFaceForSleep()
+    if (wasLocked !== false) holdFaceForSleep()
     // logind holds a suspend for its inhibitor delay, at most 15 seconds here.
     fingerprintResumeTimer.ticksLeft = 20
     fingerprintResumeTimer.lastTickMs = Date.now()
@@ -1876,9 +1874,10 @@ Item {
     function lock(): string {
       if (!root.passwordPamConfigured) return "missing-pam"
       // omarchy-system-sleep-lock asks for the lock before every suspend.
+      var wasLocked = root.currentlyLocked()
       if (!root.currentlyLocked() && !root.beginLock()) return "failed"
       // The panel can still blank between this request and the suspend.
-      root.noteSleepRequested()
+      root.noteSleepRequested(wasLocked)
       return "ok"
     }
 
