@@ -344,6 +344,7 @@ Item {
     BorderSurface {
       id: card
       objectName: "polkitCard"
+      shadowSection: "polkit"
       width: root.cardWidth
       height: root.cardHeight
       radius: root.cornerRadius
@@ -351,6 +352,7 @@ Item {
       anchors.horizontalCenterOffset: root.current ? root.controller.shakeOffset : 0
       color: root.background
       borderSpec: root.borderSpec
+      texture: Border.texture("polkit")
       padding: root.contentMargin
 
       MouseArea {
@@ -647,7 +649,7 @@ Item {
       }
     }
 
-    Rectangle {
+    CornerRectangle {
       id: cancelPill
       property real shown: root.interactive && root.current && root.controller.cancelRevealed ? 1 : 0
       Behavior on shown {
@@ -694,7 +696,7 @@ Item {
       }
     }
 
-    Rectangle {
+    CornerRectangle {
       id: justificationPill
       property string program: root.current ? root.controller.labelProgram : ""
       // A whitespace-only label is not a label yet: wait for the agent mark.

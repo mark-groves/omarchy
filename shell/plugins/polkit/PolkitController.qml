@@ -19,6 +19,10 @@ Item {
   property var pluginRegistry: null
   // Quickshell's PolkitAgent.isActive.
   property bool agentActive: false
+  // Set by PolkitAgent from AuthenticationGate; standalone test harnesses leave
+  // this open so offscreen card tests do not need a lock service.
+  property bool authenticationBlocked: false
+  property var authenticationGate: null
   property string pamPath: "/etc/pam.d/polkit-1"
 
   // Each card registers itself (PolkitCard.qml).
@@ -131,7 +135,7 @@ Item {
   // Drives waiting their turn, as { device, label }: one card at a time.
   property var driveQueue: []
 
-  readonly property bool dialogVisible: root.starting || root.lane.phase !== "closed" || root.driveDevice !== ""
+  readonly property bool dialogVisible: ((root.starting || root.lane.phase !== "closed") && (root.previewing || !root.authenticationBlocked)) || root.driveDevice !== ""
   readonly property bool cardVisible: PolkitModel.polkitCardVisible(dialogVisible, sessionLocked, resolvedUnderLock)
   readonly property bool realShown: root.cardVisible && !root.previewing
   readonly property bool previewShown: root.cardVisible && root.previewing
@@ -361,7 +365,7 @@ Item {
 
   function syncFromFlow() {
     var flow = root.flow
-    if (!flow) return
+    if (!flow || (!root.previewing && (root.authenticationBlocked || root.driveDevice !== ""))) return
     currentMessage = String(flow.message || "")
     currentPrompt = String(flow.inputPrompt || "")
     currentSupplementary = String(flow.supplementaryMessage || "")
@@ -400,9 +404,32 @@ Item {
     Qt.callLater(root.nextDrive)
   }
 
+  function rejectBlockedRequest() {
+    return root.authenticationGate ? root.authenticationGate.rejectBlockedRequest() : root.authenticationBlocked
+  }
+
+  function dismissPolkit() {
+    // A drive prompt owns the card independently of Polkit rejection.
+    if (root.driveDevice !== "") {
+      root.trackedFlow = null
+      return
+    }
+    root.starting = false
+    if (root.previewing) {
+      root.trackedFlow = null
+      return
+    }
+    root.requestSerial += 1
+    root.resetLane()
+    root.trackedFlow = null
+    root.noteProbe(false)
+    root.nextDrive()
+  }
+
   // ---- A real request --------------------------------------------------------
 
   function beginRealFlow(flow) {
+    if (root.rejectBlockedRequest()) return
     if (root.previewing) root.stopPreview()
     root.hideCancel()
     // Polkit's own request takes the card; a drive being asked for waits first in line.
@@ -445,7 +472,7 @@ Item {
     // The lane opens before starting clears. The other way round,
     // dialogVisible reads false for a moment and the window unmaps and maps
     // again, taking the keyboard with it, just as the card fades in.
-    var opening = root.flowLive && !root.previewing
+    var opening = root.flowLive && !root.previewing && !root.authenticationBlocked
     if (opening) {
       root.dispatch({
         type: "open",
@@ -512,6 +539,7 @@ Item {
       root.realCard.focusCatcher()
       return
     }
+    if (root.rejectBlockedRequest()) return
     var flow = root.trackedFlow
     if (!flow || !flow.isResponseRequired) return
     // An empty Enter during the lid check is the launching terminal's key,
@@ -753,6 +781,7 @@ Item {
 
   Connections {
     target: root.flow
+    enabled: root.previewing || (!root.authenticationBlocked && root.driveDevice === "")
     ignoreUnknownSignals: true
 
     function onIsResponseRequiredChanged() {

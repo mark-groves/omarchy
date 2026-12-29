@@ -14,10 +14,25 @@ Item {
 
   property var pluginRegistry: null
 
+  // The private authentication store opens this only after lock discovery.
+  // Keep the agent registered so locked-session requests are rejected here.
+  property alias authenticationBlocked: authenticationGate.blocked
+
+  AuthenticationGate {
+    id: authenticationGate
+    flow: polkitAgent.flow
+    onRejected: {
+      polkitController.expected = null
+      polkitController.dismissPolkit()
+    }
+  }
+
   PolkitController {
     id: polkitController
     pluginRegistry: root.pluginRegistry
     agentActive: polkitAgent.isActive
+    authenticationBlocked: root.authenticationBlocked
+    authenticationGate: authenticationGate
   }
 
   PolkitAgent {

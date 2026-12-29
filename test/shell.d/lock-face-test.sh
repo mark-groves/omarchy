@@ -85,8 +85,8 @@ assert(
   'every wake commits a new lock buffer, including a resume without a lid or output change'
 )
 assert(
-  /onWakeRequested:\s*root\.runWake\(\)/.test(serviceQml),
-  'a pointer or key wake goes through runWake'
+  /onWakeRequested:\s*root\.(?:runWake|wakeForInput)\(\)/.test(serviceQml),
+  'a pointer or key wake goes through wakeForInput or runWake'
 )
 const resume = serviceQml.match(/function handleResume\(why\) \{[\s\S]*?\n  \}/)
 assert(resume, 'lock has handleResume')
@@ -139,10 +139,44 @@ assert(
   /function holdFaceForSleep\(\) \{[\s\S]*?if \(faceHolding \|\| facePendingMatch\) \{[\s\S]*?faceHolding = false\s*facePendingMatch = false\s*faceUnlockCeiling\.stop\(\)\s*faceMatchWaitTimer\.stop\(\)\s*faceUnlocking = false\s*faceUnlockFade\.stop\(\)[\s\S]*?\}\s*cancelFaceRequest\("sleep"\)/.test(serviceQml),
   'a suspend drops a held or waiting result, or a match already fading out, so nothing is stranded across the resume and the lock stays'
 )
-assert(
-  /function noteSleepRequested\(\) \{\s*if \(!lockRequested\) return\s*holdFaceForSleep\(\)/.test(serviceQml),
-  'every pre-suspend lock request holds face, with or without a fingerprint reader'
-)
+{
+  const vm = require('vm')
+  const bodyAfter = (source, marker) => {
+    const start = source.indexOf(marker)
+    assert(start >= 0, 'missing ' + marker)
+    const open = source.indexOf('{', start)
+    let depth = 1
+    for (let end = open + 1; end < source.length; end++) {
+      if (source[end] === '{') depth++
+      else if (source[end] === '}') depth--
+      if (depth === 0) return source.slice(open + 1, end)
+    }
+    throw new Error('unterminated ' + marker)
+  }
+  const noteFn = serviceQml.match(/function noteSleepRequested\([^)]*\) \{[\s\S]*?\n  \}/)
+  assert(noteFn, 'lock has noteSleepRequested')
+  const state = {
+    Date,
+    passwordPamConfigured: true,
+    lockRequested: false,
+    holds: 0,
+    restarts: 0,
+    fingerprintResumeTimer: { ticksLeft: 0, lastTickMs: 0, restart() { state.restarts++ } },
+    currentlyLocked() { return state.lockRequested },
+    beginLock() { state.lockRequested = true; return true },
+    holdFaceForSleep() { state.holds++ }
+  }
+  state.root = state
+  vm.runInNewContext(noteFn[0], state)
+  const lockIpc = () => vm.runInNewContext('(function() {' + bodyAfter(serviceQml, 'function lock(): string') + '})()', state)
+  assertEqual(lockIpc(), 'ok', 'initial lock succeeds')
+  assertEqual(state.holds, 0, 'an initial lock does not hold face for sleep')
+  assertEqual(state.restarts, 1, 'an initial lock still arms the sleep watch')
+  assertEqual(lockIpc(), 'ok', 'a repeat lock while already locked succeeds')
+  assertEqual(state.holds, 1, 'a pre-suspend lock request while locked holds face, with or without a fingerprint reader')
+  state.noteSleepRequested()
+  assertEqual(state.holds, 2, 'calling noteSleepRequested directly holds face for sleep')
+}
 const watch = serviceQml.match(/id:\s*sleepResumeWatch[\s\S]*?onTriggered:\s*\{[\s\S]*?\n    \}/)
 assert(
   watch && /root\.handleResume\("sleep"\)/.test(watch[0]) && /faceAwaitingResume = false/.test(watch[0]),
@@ -167,7 +201,16 @@ assert(
   matchWait && /root\.playFaceMatch\(\)/.test(matchWait[0]) && /faceMatchWaitTimer\.interval = scanMs \+ 1500/.test(serviceQml),
   'a card that never finishes its scan cannot hold an approved unlock past a wall-clock ceiling'
 )
-assert(/if \(facePendingMatch\) return/.test(serviceQml), 'no new scan starts over a match that is waiting to play')
+assert(
+  /objectName:\s*"lockMark"[\s\S]{0,400}?opacity:\s*root\.faceCardShown \|\| root\.unlocking \? 0 : 1/.test(viewQml) &&
+    /objectName:\s*"lockClock"[\s\S]{0,400}?opacity:\s*\(!root\.cornerClock && root\.faceCardShown\) \|\| root\.unlocking \? 0 : 1/.test(viewQml),
+  'centered clock and splash artwork yield to the face card while the corner clock stays visible'
+)
+
+assert(
+  /if \(facePendingMatch\) return/.test(serviceQml),
+  'no new scan starts over a match that is waiting to play'
+)
 assert(
   /root\.faceScanSeen = false\s*\n\s*root\.facePlaybackEpoch \+= 1/.test(settle[0]),
   'a resume replays the scan from its boot instead of counting what played before the suspend'
