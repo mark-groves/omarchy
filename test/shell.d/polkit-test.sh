@@ -193,23 +193,54 @@ assert(!agent.authenticationBlocked, 'replacing a lock disconnects the old state
 // Esc, a finished auth, and a finished drive unlock must not hold the card
 // behind a close timer. A polkit result still plays its face exit, which
 // already released the keyboard; a drive waiting on that card takes it now.
+const gateSource = fs.readFileSync(path.join(root, 'shell/plugins/polkit/AuthenticationGate.qml'), 'utf8')
+const agentSource = fs.readFileSync(path.join(root, 'shell/plugins/polkit/PolkitAgent.qml'), 'utf8')
 const controllerSource = fs.readFileSync(path.join(root, 'shell/plugins/polkit/PolkitController.qml'), 'utf8')
 assert(!/id:\s*closeTimer/.test(controllerSource), 'the password card does not keep a close timer')
 assert(!polkit.faceLaneWantsKeyboard({ outcome: 'cancelled', phase: 'closing' }), 'a polkit result releases the keyboard as soon as it has an outcome')
+assert(
+  /authenticationBlocked:\s*root\.authenticationBlocked/.test(agentSource) &&
+    /authenticationGate:\s*authenticationGate/.test(agentSource) &&
+    /onRejected:\s*\{[\s\S]*?polkitController\.dismissPolkit\(\)/.test(agentSource),
+  'PolkitAgent wires AuthenticationGate into PolkitController and dismisses only Polkit on rejection'
+)
 
+const dialogExpr = controllerSource.match(/readonly property bool dialogVisible:\s*([^\n]+)/)[1]
 const labelProgramExpr = controllerSource.match(/readonly property string labelProgram:\s*([^\n]+)/)[1]
-const extractFn = (name) => {
-  const m = controllerSource.match(new RegExp(`^( *)function ${name}\\([^)]*\\)\\s*\\{([\\s\\S]*?)\\n\\1\\}`, 'm'))
+const extractFn = (name, source = controllerSource) => {
+  const m = source.match(new RegExp(`^( *)function ${name}\\([^)]*\\)\\s*\\{([\\s\\S]*?)\\n\\1\\}`, 'm'))
   if (!m) throw new Error('missing function ' + name)
   return m[0]
 }
+const rejectedHandler = agentSource.match(/onRejected:\s*\{([\s\S]*?)\n    \}/)[1]
 
 const makeScope = () => {
   let cancelled = 0
+  let submittedAnswers = []
+  const flowObj = {
+    message: '',
+    inputPrompt: '',
+    supplementaryMessage: '',
+    isResponseRequired: true,
+    responseVisible: false,
+    failed: false,
+    isCompleted: false,
+    isCancelled: false,
+    submit: (value) => { submittedAnswers.push(value) },
+    cancelAuthenticationRequest: () => {
+      cancelled += 1
+      flowObj.isCancelled = true
+      flowObj.isCompleted = true
+    }
+  }
+  const passwordInput = { text: 'secret' }
   const scope = {
     previewing: false,
     starting: false,
     sessionLocked: false,
+    authenticationBlocked: false,
+    requestSerial: 1,
+    expected: null,
     driveDevice: '',
     driveLabel: '',
     driveQueue: [],
@@ -217,35 +248,74 @@ const makeScope = () => {
     pointerGate: { reset: () => {} },
     currentLabel: 'label',
     currentMessage: 'auth',
+    currentPrompt: '',
+    currentSupplementary: '',
     responseRequired: false,
     responseVisible: false,
-    lane: { phase: 'open', epoch: 1 },
+    failed: false,
+    errorFlash: false,
+    resolvedUnderLock: false,
+    probeLog: [],
+    lane: { phase: 'open', epoch: 1, pending: '', outcome: '', prompt: true },
     events: [],
-    realCard: null,
-    trackedFlow: {
-      isCompleted: false,
-      cancelAuthenticationRequest: () => { cancelled += 1 }
+    passwordInput,
+    realCard: {
+      fieldEmpty: false,
+      clearField: () => { passwordInput.text = '' },
+      takeAnswer: () => { const v = passwordInput.text; passwordInput.text = ''; return v },
+      focusCatcher: () => {}
     },
+    polkitAgent: { isActive: true, flow: flowObj },
+    trackedFlow: flowObj,
+    get flow() { return this.trackedFlow },
     currentAgent: null,
     PolkitModel: polkit,
     I18n: { t: key => key === 'polkit.unlockDrive' ? 'Unlock %1' : key },
     Qt: { callLater: fn => { scope.later.push(fn) } },
     later: [],
+    lidWait: { restart: () => {}, stop: () => {} },
+    findRequester: () => {},
+    refreshLidState: () => {},
+    rearmEmptySubmit: () => {},
+    noteProbe: () => {},
     lidSettled: () => {},
     refocus: () => {},
-    get cancelledCount() { return cancelled }
+    get cancelledCount() { return cancelled },
+    get submittedAnswers() { return submittedAnswers }
   }
   scope.root = scope
+  scope.polkitController = scope
   scope.dispatch = (event) => {
     scope.events.push(event.type)
     if (event.type === 'open') scope.lane.phase = 'open'
   }
-  scope.resetLane = () => { scope.lane.phase = 'closed' }
+  scope.resetLane = () => {
+    scope.lane.phase = 'closed'
+    if (scope.realCard) scope.realCard.clearField()
+    scope.hideCancel()
+  }
+  const gate = {
+    get blocked() { return scope.authenticationBlocked },
+    get flow() { return scope.polkitAgent.flow },
+    activeFlow: null,
+    polkitController: scope
+  }
+  vm.createContext(gate)
+  vm.runInContext([
+    extractFn('pending', gateSource),
+    extractFn('rejectBlockedRequest', gateSource),
+    `function rejected() { ${rejectedHandler} }`
+  ].join('\n'), gate)
+  scope.authenticationGate = gate
   vm.createContext(scope)
   vm.runInContext([
     extractFn('authorizationLabel'),
     extractFn('hideCancel'),
+    extractFn('syncFromFlow'),
+    extractFn('rejectBlockedRequest'),
+    extractFn('dismissPolkit'),
     extractFn('beginRealFlow'),
+    extractFn('submitResponse'),
     extractFn('nextDrive'),
     extractFn('beginDrive'),
     extractFn('driveChecked'),
@@ -254,17 +324,59 @@ const makeScope = () => {
     extractFn('onAuthenticationSucceeded'),
     extractFn('onAuthenticationRequestCancelled')
   ].join('\n'), scope)
+  scope.isDialogVisible = () => vm.runInContext(`(${dialogExpr})`, scope)
   scope.getLabelProgram = () => vm.runInContext(`(${labelProgramExpr})`, scope)
   return scope
 }
 
 {
   const s = makeScope()
+  assert(s.isDialogVisible(), 'polkit dialog is visible while active and unblocked')
   s.cancelRequest()
   assertEqual(s.events[0], 'cancelled', 'cancelling polkit lets the face lane play its exit')
   assertEqual(s.cancelledCount, 1, 'cancelling polkit forwards cancellation to the flow')
   s.onAuthenticationSucceeded()
   assert(s.events.includes('succeeded'), 'successful polkit auth settles in the same turn')
+}
+{
+  const s = makeScope()
+  s.expected = { program: '/usr/bin/pacman', label: 'Install Valkey', until: Date.now() + 60000 }
+  s.authenticationBlocked = true
+  assert(!s.isDialogVisible(), 'a blocked Polkit dialog is hidden even before LockCover updates')
+  s.beginRealFlow(s.polkitAgent.flow)
+  assertEqual(s.cancelledCount, 1, 'a blocked flow is cancelled before taking the card')
+  assertEqual(s.passwordInput.text, '', 'rejection clears credentials')
+  assertEqual(s.expected, null, 'rejection clears any expected label')
+  s.authenticationBlocked = false
+  assert(!s.isDialogVisible(), 'unlock cannot reveal a rejected request still tearing down')
+}
+{
+  const s = makeScope()
+  s.beginDrive('/dev/sdb1', 'Backup')
+  s.passwordInput.text = 'drive-pass'
+  s.authenticationBlocked = true
+  s.beginRealFlow(s.polkitAgent.flow)
+  assertEqual(s.cancelledCount, 1, 'a drive prompt cannot admit a blocked Polkit request')
+  assertEqual(s.driveDevice, '/dev/sdb1', 'a rejected Polkit request leaves the drive device intact')
+  assertEqual(s.currentLabel, 'Unlock Backup', 'a rejected Polkit request leaves the independent drive prompt intact')
+  assertEqual(s.passwordInput.text, 'drive-pass', 'a rejected Polkit request does not clear the drive passphrase')
+}
+{
+  const s = makeScope()
+  s.authenticationBlocked = true
+  s.submitResponse(false)
+  assertEqual(s.cancelledCount, 1, 'submitting while blocked cancels the Polkit request')
+  assertEqual(s.submittedAnswers.length, 0, 'submitting while blocked never forwards credentials to PAM')
+  assertEqual(s.passwordInput.text, '', 'submitting while blocked clears the field')
+}
+{
+  const s = makeScope()
+  s.currentLabel = ''
+  s.polkitAgent.flow.message = pacman
+  s.expected = { program: '/usr/bin/pacman', label: 'Install Valkey', until: Date.now() + 60000 }
+  s.beginRealFlow(s.polkitAgent.flow)
+  assertEqual(s.currentLabel, 'Install Valkey', 'beginRealFlow applies an expected label for its program')
+  assertEqual(s.expected, null, 'consuming an expected label clears it for subsequent requests')
 }
 {
   const s = makeScope()

@@ -23,7 +23,7 @@ Item {
     flow: polkitAgent.flow
     onRejected: {
       polkitController.expected = null
-      polkitController.cancelRequest()
+      polkitController.dismissPolkit()
     }
   }
 
@@ -31,6 +31,8 @@ Item {
     id: polkitController
     pluginRegistry: root.pluginRegistry
     agentActive: polkitAgent.isActive
+    authenticationBlocked: root.authenticationBlocked
+    authenticationGate: authenticationGate
   }
 
   PolkitAgent {
