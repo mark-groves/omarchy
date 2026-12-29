@@ -10,8 +10,7 @@ name: Tests
 
 on:
   pull_request:
-  push:
-    branches: [quattro]
+  workflow_dispatch:
 
 permissions:
   contents: read
