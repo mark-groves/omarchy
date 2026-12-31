@@ -377,6 +377,7 @@ Item {
     resetAuthenticationState()
     idleBlankTimer.stop()
     sessionLock.locked = false
+    loginScreen.stdinEnabled = false
     // A successful authentication of our own lock resolves startup uncertainty,
     // including discovery that exhausted its retry budget before this lock.
     strandedLock = false
@@ -633,6 +634,7 @@ Item {
   }
 
   function runBlank() {
+    if (loginScreen.running) return
     root.displaysBlank = true
     cancelFaceRequest("blank")
     pauseFingerprint()
@@ -679,7 +681,7 @@ Item {
 
   function startFingerprint() {
     if (!lockRequested || !sessionLock.secure || !fingerprintConfigured || fingerprintPaused) return
-    if (fingerprintPam.active || fingerprintAuthenticating) return
+    if (fingerprintPam.active || fingerprintAuthenticating || loginScreen.running) return
 
     fingerprintAuthenticating = true
     fingerprintAttemptReachedDevice = false
@@ -844,7 +846,7 @@ Item {
   function startFace() {
     if (!lockRequested || !sessionLock.secure || !faceConfigured) return
     if (faceOnRequest && !faceRequested) return
-    if (laptopClosed || displaysBlank) return
+    if (laptopClosed || displaysBlank || loginScreen.running) return
     // Resume settling owns the first scan; resumeSettleTimer starts it.
     if (faceAwaitingResume || resumeSettleTimer.running) return
     if (facePendingMatch) return
@@ -994,6 +996,24 @@ Item {
     }
   }
 
+  // With several people on the computer the login screen covers a locked
+  // desktop, for anyone's password. It ends well only once ours was given there,
+  // which root says; closing its stdin tells it we unlocked here instead. While
+  // it runs, the display and the fingerprint reader are its to look after.
+  Process {
+    id: loginScreen
+    command: ["bash", "-c", "[[ -e /etc/omarchy/people ]] && exec sudo -n /usr/bin/omarchy-login-screen"]
+    onExited: function(exitCode, exitStatus) {
+      if (exitCode === 0 && exitStatus === 0) {
+        root.finishUnlock()
+      } else if (root.lockRequested) {
+        root.startFingerprint()
+        root.startFace()
+        root.armBlankTimer()
+      }
+    }
+  }
+
   WlSessionLock {
     id: sessionLock
 
@@ -1004,8 +1024,8 @@ Item {
       if (secure) {
         root.pendingSessionLock = false
         sessionLockStabilizeTimer.stop()
-        root.startFingerprint()
-        root.startFace()
+        loginScreen.stdinEnabled = true
+        loginScreen.running = true
       }
       root.publishLockState()
     }
@@ -1020,6 +1040,7 @@ Item {
 
       if (!locked && root.lockRequested) {
         root.lockRequested = false
+        loginScreen.stdinEnabled = false
         root.pendingSessionLock = false
         sessionLockStabilizeTimer.stop()
         root.resetAuthenticationState()
