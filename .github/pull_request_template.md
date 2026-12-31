@@ -1,14 +1,25 @@
 <!--
-One problem per PR. Lead with what changes and why, in plain terms.
+PR title: Conventional Commits, imperative, < 60 chars.
+Examples: feat(shell): add battery headroom indicator, fix(menu): preserve focus on back, refactor(boot): simplify cmdline helper
+One problem per PR. Rule: Never write a file-by-file diff recap. Reviewers can read the diff;
+use this description for intent, concrete wins, tradeoffs, and proof.
 -->
 
-## What changes
+## Problem / Why
 
-<!-- What was wrong or missing, and what this does about it. Link the issue if there is one. -->
+<!-- What was broken, slow, risky, or missing before? Link related issues if any. -->
+
+## Value & Key Changes
+
+<!-- Group by outcome/win (before -> after impact), not by file or symbol. -->
+
+## Tradeoffs & Alternatives Considered
+
+<!-- Why this approach over alternatives? Any known limits, breaking changes, or intentional follow-ups? Omit if trivial. -->
 
 ## Verification
 
-<!-- The tests you ran and the manual checks you did, with what you saw. State anything you couldn't check. "Tests pass" alone isn't enough. -->
+<!-- Exact commands run and observed results/numbers, plus manual checks performed. State anything skipped or not testable locally ("tests pass" alone is not enough). -->
 
 ## Screenshots
 
@@ -21,5 +32,5 @@ Show the change when it's visible: the shell, panels, menus, notifications, them
 Drag images and videos into this box so GitHub hosts them, or link to where they're hosted. Never commit PR-only screenshots or recordings to the repo.
 
 If nothing on screen changes, one line is enough:
-No visible change: <why, e.g. "refactors the battery service; the panel renders the same">
+No visible change: <reason, e.g. "refactors the battery service; the panel renders the same">
 -->
