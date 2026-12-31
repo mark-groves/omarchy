@@ -349,9 +349,14 @@ assert(
 )
 assert(
   /if \(password\.length > 0\) root\.cancelFaceRequest\("typing"\)/.test(serviceQml) &&
-    /function runBlank\(\) \{\s*root\.displaysBlank = true\s*cancelFaceRequest\("blank"\)/.test(serviceQml) &&
+    /function runBlank\(\) \{\s*if \(loginScreen\.running\) return\s*root\.displaysBlank = true\s*cancelFaceRequest\("blank"\)/.test(serviceQml) &&
     /function holdFaceForSleep\(\) \{[\s\S]{0,800}?cancelFaceRequest\("sleep"\)/.test(serviceQml),
   'typing, a blank or a suspend take the scan back'
+)
+assert(
+  /function startFace\(\) \{[\s\S]{0,300}?loginScreen\.running/.test(serviceQml) &&
+    /id:\s*loginScreen[\s\S]{0,400}?root\.startFace\(\)/.test(serviceQml),
+  'face waits until the shared-computer login screen yields to the desktop lock'
 )
 assert(
   /On request, a miss hands back to the button[\s\S]*?if \(faceOnRequest\) \{\s*faceRequested = false\s*return/.test(serviceQml),
