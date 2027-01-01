@@ -104,6 +104,78 @@ expect_shape polkit-1 "$test_tmp/polkit-1.bare-gate" unknown
 expect_shape lane "$test_tmp/absent" off
 pass "shape reads ask, off and unknown back from the stacks"
 
+# Fingerprint's contiguous Omarchy-owned gates (non-TTY + clamshell + pam_fprintd,
+# or non-TTY + pam_fprintd) stay above the face block; mismatched jump counts or
+# extra conditions are still refused.
+{
+  printf '%s\n' \
+    'auth      [success=2 default=ignore] pam_succeed_if.so quiet tty in :unknown' \
+    'auth      [success=1 default=ignore] pam_exec.so quiet /usr/bin/omarchy-hw-laptop-closed' \
+    'auth      sufficient pam_fprintd.so'
+  cat "$fixtures/sudo-vendor.pam"
+} >"$test_tmp/sudo.fprint-tty2"
+expect_shape sudo "$test_tmp/sudo.fprint-tty2" off
+render sudo ask "$test_tmp/sudo.fprint-tty2" "$test_tmp/sudo.fprint-tty2.ask"
+render sudo ask "$test_tmp/sudo.fprint-tty2.ask" "$test_tmp/sudo.fprint-tty2.ask-again"
+assert_same "$test_tmp/sudo.fprint-tty2.ask" "$test_tmp/sudo.fprint-tty2.ask-again" \
+  "sudo with non-TTY + clamshell fingerprint gates: Ask first is idempotent"
+expect_shape sudo "$test_tmp/sudo.fprint-tty2.ask" ask
+render sudo off "$test_tmp/sudo.fprint-tty2.ask" "$test_tmp/sudo.fprint-tty2.off"
+assert_same "$test_tmp/sudo.fprint-tty2" "$test_tmp/sudo.fprint-tty2.off" \
+  "sudo with non-TTY + clamshell fingerprint gates: off restores exact fingerprint stack"
+
+{
+  printf '%s\n' \
+    'auth      [success=1 default=ignore] pam_succeed_if.so quiet tty in :unknown' \
+    'auth      sufficient pam_fprintd.so'
+  cat "$fixtures/sudo-vendor.pam"
+} >"$test_tmp/sudo.fprint-tty1"
+render sudo ask "$test_tmp/sudo.fprint-tty1" "$test_tmp/sudo.fprint-tty1.ask"
+expect_shape sudo "$test_tmp/sudo.fprint-tty1.ask" ask
+render sudo off "$test_tmp/sudo.fprint-tty1.ask" "$test_tmp/sudo.fprint-tty1.off"
+assert_same "$test_tmp/sudo.fprint-tty1" "$test_tmp/sudo.fprint-tty1.off" \
+  "sudo with legacy non-TTY + pam_fprintd stack: off restores exact fingerprint stack"
+
+{
+  printf '%s\n' \
+    'auth      [success=2 default=ignore] pam_succeed_if.so quiet tty in :unknown' \
+    'auth      sufficient pam_fprintd.so'
+  cat "$fixtures/sudo-vendor.pam"
+} >"$test_tmp/sudo.fprint-tty2-no-lid"
+assert_refused sudo "$test_tmp/sudo.fprint-tty2-no-lid" \
+  "a success=2 non-TTY gate without the clamshell gate is refused"
+
+{
+  printf '%s\n' \
+    'auth      [success=1 default=ignore] pam_succeed_if.so quiet tty in :unknown' \
+    'auth      [success=1 default=ignore] pam_exec.so quiet /usr/bin/omarchy-hw-laptop-closed' \
+    'auth      sufficient pam_fprintd.so'
+  cat "$fixtures/sudo-vendor.pam"
+} >"$test_tmp/sudo.fprint-tty1-with-lid"
+assert_refused sudo "$test_tmp/sudo.fprint-tty1-with-lid" \
+  "a success=1 non-TTY gate above a clamshell gate is refused"
+
+{
+  printf '%s\n' \
+    'auth      [success=2 default=ignore] pam_succeed_if.so quiet tty in :unknown user = alice' \
+    'auth      [success=1 default=ignore] pam_exec.so quiet /usr/bin/omarchy-hw-laptop-closed' \
+    'auth      sufficient pam_fprintd.so'
+  cat "$fixtures/sudo-vendor.pam"
+} >"$test_tmp/sudo.fprint-tty-custom"
+assert_refused sudo "$test_tmp/sudo.fprint-tty-custom" \
+  "a customized non-TTY gate with extra conditions is refused"
+
+{
+  printf '%s\n' \
+    'auth      [success=3 default=ignore] pam_succeed_if.so quiet tty in :unknown' \
+    'auth      [success=1 default=ignore] pam_exec.so quiet /usr/bin/omarchy-hw-laptop-closed' \
+    'auth      sufficient pam_fprintd.so'
+  cat "$fixtures/sudo-vendor.pam"
+} >"$test_tmp/sudo.fprint-tty3"
+assert_refused sudo "$test_tmp/sudo.fprint-tty3" \
+  "a success=3 non-TTY gate is refused"
+pass "contiguous Omarchy fingerprint non-TTY gates compose cleanly with face PAM while mismatched jumps are refused"
+
 # Writes need root, and the root-directory checks need files owned by root:
 # a user namespace maps this user to root over a test root.
 if ! unshare --user --map-root-user true 2>/dev/null; then
