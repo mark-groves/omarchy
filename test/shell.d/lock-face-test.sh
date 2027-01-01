@@ -353,9 +353,10 @@ assert(
     /function holdFaceForSleep\(\) \{[\s\S]{0,800}?cancelFaceRequest\("sleep"\)/.test(serviceQml),
   'typing, a blank or a suspend take the scan back'
 )
+const loginScreenProc = serviceQml.match(/Process\s*\{\s*id:\s*loginScreen\b[\s\S]*?\n  \}/)
 assert(
   /function startFace\(\) \{[\s\S]{0,300}?loginScreen\.running/.test(serviceQml) &&
-    /id:\s*loginScreen[\s\S]{0,400}?root\.startFace\(\)/.test(serviceQml),
+    loginScreenProc && /root\.startFace\(\)/.test(loginScreenProc[0]),
   'face waits until the shared-computer login screen yields to the desktop lock'
 )
 assert(

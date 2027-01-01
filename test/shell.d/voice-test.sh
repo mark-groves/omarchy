@@ -67,6 +67,12 @@ assert.strictEqual(arabicReply.replyText, "هذه إجابة.");
 assert.strictEqual(nullPayload.opened, false);
 assert.strictEqual(nullPayload.phase, "idle");
 
+assert.strictEqual(m.nearestHue(0.4, [0.1, 0.35, 0.7]), 1);
+assert.strictEqual(m.nearestHue(0.95, [0.5, 0.05]), 1, "the color wheel goes around");
+assert.strictEqual(m.nearestHue(0.2, [-1, 0.6]), 1, "a gray is near no hue");
+assert.strictEqual(m.nearestHue(-1, [0.1, 0.6]), -1, "a gray stays a gray");
+assert.strictEqual(m.nearestHue(0.4, []), -1);
+
 assert.strictEqual(m.normalizeEffectName("HALO"), "halo");
 assert.strictEqual(m.normalizeEffectName("../evil"), "auto");
 assert.strictEqual(m.effectFromConfig(JSON.stringify({ voice: "woman", effect: "ribbons" })), "ribbons");
@@ -118,6 +124,7 @@ from omarchy_voice.brain import (
   _extract_dictation_text,
   _has_local_dictate_intent,
   _wait_for_app_focus,
+  _web_lookup_tool,
   _open_app_tool,
   _phonetic_similarity,
   discover_local_model,
@@ -144,6 +151,7 @@ from omarchy_voice.engine import (
   _is_session_stop_phrase,
   _is_stitchable_continuation,
   _looks_like_incomplete_clause,
+  _wants_new_conversation,
   is_session_locked,
   list_available_effects,
   list_voice_plugins,
@@ -264,6 +272,12 @@ assert LocalModelBrain("https://example.com/v1", "fixture", "", allow_preview=Tr
 
 from omarchy_voice.language import voice_phrase
 
+# German nouns keep their capitals in the catalog, and Greek has a final sigma.
+for locale in ("de", "el"):
+  for phrase in voice_phrase(locale, "voice.newConversationPhrases").split("|"):
+    assert _wants_new_conversation(locale, f"Omi, {phrase}."), phrase
+    assert not _wants_new_conversation(locale, f"{phrase} tomorrow"), phrase
+
 for locale in ("ga", "ar"):
   prompt = voice_phrase(locale, "voice.confirmQuestion", "ACTION").casefold()
   answers = voice_phrase(locale, "voice.confirmAnswers").split("|")
@@ -286,6 +300,26 @@ joined = " ".join(out)
 assert "ignore me" not in joined and "https://" not in joined and "**" not in joined and "`" not in joined
 assert "the docs" in joined and len(out) >= 2
 assert sanitize_spoken_text("# Hello **world** `foo`") == "Hello world foo"
+inline_fence = SpokenProseChunker()
+inline_out = inline_fence.feed("Run ```ls -la``` and check the output carefully.") + inline_fence.flush()
+assert inline_out == ["Run", "and check the output carefully."], inline_out
+split_fence = SpokenProseChunker()
+split_out = split_fence.feed("Run ```code``") + split_fence.feed("` Then continue speaking.") + split_fence.flush()
+assert split_out == ["Run", "Then continue speaking."], split_out
+
+# --- _web_lookup_tool: encode slashes in Wikipedia titles and unescape fallback snippets ---
+wiki_seen_urls = []
+def _fake_wiki_urlopen(req, timeout=None):
+  url = req.full_url if hasattr(req, "full_url") else str(req)
+  wiki_seen_urls.append(url)
+  if "action=query" in url:
+    hit = {"title": "AC/DC", "snippet": "Rock &amp; roll &#039;band&#039;"}
+    return io.BytesIO(json.dumps({"query": {"search": [hit]}}).encode())
+  raise RuntimeError("summary unavailable")
+with patch("urllib.request.urlopen", side_effect=_fake_wiki_urlopen):
+  wiki_fallback = _web_lookup_tool("AC/DC")
+assert any(u.endswith("/page/summary/AC%2FDC") for u in wiki_seen_urls), wiki_seen_urls
+assert "Rock & roll 'band'" in wiki_fallback and "&amp;" not in wiki_fallback, wiki_fallback
 
 # --- Local reflex router: safe allowlisted OS actions only ---
 calls = []
@@ -413,6 +447,10 @@ assert try_local_reflex("open nytimes.com in a browser", runner=fake_run, spawn=
 assert spawned[-1] == ["omarchy-launch-browser", "https://nytimes.com"]
 assert try_local_reflex("open nytimes.com in a private tab", runner=fake_run, spawn=spawned.append) == "Opening nytimes.com."
 assert spawned[-1] == ["omarchy-launch-browser", "--private", "https://nytimes.com"]
+try_local_reflex("Open https://example.org/Docs?ID=AbC in a private tab", spawn=spawned.append)
+assert spawned[-1] == ["omarchy-launch-browser", "--private", "https://example.org/Docs?ID=AbC"]
+try_local_reflex("open example.org?q=Test", spawn=spawned.append)
+assert spawned[-1] == ["omarchy-launch-browser", "https://example.org?q=Test"]
 assert try_local_reflex("set brightness to 75 percent", runner=fake_run, spawn=spawned.append) == "Brightness set to 75 percent."
 assert calls[-1] == ["omarchy-brightness-display", "75%"]
 
@@ -427,6 +465,22 @@ assert _open_app_tool("HEY mail", spawn=spawned.append, app_dirs=[fake_apps]) ==
 assert spawned[-1] == ["omarchy-launch-app", "--", "gtk-launch", "--", "HEY.desktop"]
 assert try_local_reflex("open HiddenApp", runner=fake_run, spawn=spawned.append, app_dirs=[fake_apps]) is None
 assert try_local_reflex("open the pull request from yesterday", runner=fake_run, spawn=spawned.append, app_dirs=[fake_apps]) is None
+
+# Search the same desktop IDs as gtk-launch, including user overrides.
+user_apps = tmp / "data/applications"
+shared_apps = tmp / "export/applications"
+user_apps.mkdir(parents=True)
+(shared_apps / "tools").mkdir(parents=True)
+(user_apps / "clock.desktop").write_text("[Desktop Entry]\nName=時計\nExec=clock\n")
+(user_apps / "old.desktop").write_text("[Desktop Entry]\nHidden = true\nName=Legacy\n")
+(shared_apps / "old.desktop").write_text("[Desktop Entry]\nName=Legacy\nExec=old\n")
+(shared_apps / "tools/chart.desktop").write_text("[Desktop Entry]\nName = Charts\nExec=chart\n")
+with patch.dict(os.environ, XDG_DATA_HOME=str(user_apps.parent), XDG_DATA_DIRS=str(shared_apps.parent)):
+  assert try_local_reflex("open 時計", spawn=spawned.append) == "Opening 時計."
+  assert spawned[-1][-1] == "clock.desktop"
+  assert _open_app_tool("Charts", spawn=spawned.append) == "exit=0"
+  assert spawned[-1][-1] == "tools-chart.desktop"
+  assert try_local_reflex("open Legacy", spawn=spawned.append) is None
 
 # --- Safe app opener never spawns missing programs ---
 app_spawned = []
@@ -624,7 +678,7 @@ try:
     "omarchy-voice-router-0.6b",
     "",
     agent_brain=FakeAgentBrain(),
-    runner=lambda cmd: (router_ran.append(cmd) or subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")),
+    runner=lambda cmd: (router_ran.append(cmd) or subprocess.CompletedProcess(cmd, 0, stdout="ok", stderr="")),
     spawn=router_spawned.append,
     screen_capturer=lambda: b"\xff\xd8\xffJPG",
   )
@@ -635,7 +689,7 @@ try:
   assert "".join(rb.stream_reply("Search YouTube for PipeWire tutorial", [])) == "Searching YouTube for PipeWire tutorial."
   assert "youtube.com/results?search_query=PipeWire+tutorial" in router_spawned[-1][1]
   assert "".join(rb.stream_reply("Pause the music", [])) == "Toggled playback."
-  assert router_ran[-1] == ["playerctl", "play-pause"]
+  assert router_ran[-1] == ["omarchy-shell", "media", "playPause"]
   assert "".join(rb.stream_reply("Close this window", [])) == "Closed the window."
   assert router_ran[-1] == ["hyprctl", "dispatch", "hl.dsp.window.close()"]
   assert "".join(rb.stream_reply("Open Bluetooth settings", [])) == "Opening Bluetooth."
@@ -658,9 +712,11 @@ try:
   assert rb._execute_local("open_app", {"name": "login"}, user_text="Log in as me.") is None
   assert rb._execute_local("desktop_action", {"action": "set_timer", "minutes": 1, "label": "CEO"}, user_text="Running as CEO.") is None
   assert rb._execute_local("desktop_action", {"action": "set_timer", "minutes": 5, "label": "tea"}, user_text="Set a 5 minute timer for tea") == "Timer set for 5 minutes for tea."
+  assert rb._execute_local("desktop_action", {"action": "set_timer", "minutes": 5, "label": "Pay $$20"}, user_text="Set a 5 minute timer for Pay $$20") == "Timer set for 5 minutes for Pay $$20."
   timer = router_spawned[-1]
   assert timer[:4] == ["systemd-run", "--user", "--quiet", "--collect"] and timer[5] == "--timer-property=AccuracySec=1s", timer
   assert abs(int(timer[4].removeprefix("--on-calendar=@")) - time.time() - 300) < 30, timer
+  assert timer[7:] == ["--expand-environment=no", "omarchy-notification-send", "Omarchy Timer", "Timer done: Pay $$20"]
 
   # 4. Coding task -> escalate(target=agent) routes to default agent!
   esc_out = "".join(rb.stream_reply("Audit the auth middleware", [], on_filler=fillers_heard.append))
@@ -694,6 +750,12 @@ cfg_dir = fake_home / ".config" / "omarchy" / "agent-local"
 old_home = os.environ.get("HOME")
 os.environ["HOME"] = str(fake_home)
 try:
+  voice = {"kind": "voice", "unit": "active", "endpoint": "http://127.0.0.1:11436/v1"}
+  (state_dir / "status.json").write_text(json.dumps({"models": {
+    "spanish": {**voice, "voice_languages": ["es"]}, "mexican": {**voice, "voice_languages": ["es-MX"]},
+  }}), encoding="utf-8")
+  assert discover_voice_model("es-MX").recipe == "mexican" and discover_voice_model("es").recipe == "spanish"
+
   (state_dir / "status.json").write_text(json.dumps({
     "last": "qwen3.8-27b-gufo",
     "models": {
@@ -1632,7 +1694,15 @@ mode_hc, _, _ = gate_brain.plan_turn("Close window.", [])
 assert mode_hc == "local" and gate_cmds == [], (mode_hc, gate_cmds)
 
 # Deterministic math in quick_reply & control-char stripping in dictate_text
-assert gate_brain._execute_local("quick_reply", {"text": "wrong"}, user_text="What's 17 times 23?") == "That's 391."
+gate_brain._route_with_confidence = lambda user_text, history=None: ("quick_reply", {"text": "wrong"}, 0.99)
+assert gate_brain.plan_turn("What is the forecast?", [])[0] == "stream"
+assert gate_brain.plan_turn("12 MİNUS 3", [])[0] == "stream"
+for question, answer in (
+  ("What's 17 times 23?", "391"), ("1.5 plus 2", "3.5"), ("2.675 times 1", "2.68"),
+  ("123456.78 plus 0.01", "123456.79"), ("1 divided by 3", "0.33"), ("0.001 minus 0.002", "0"),
+  ("12345678901234.5 times 12345678901234.5", "152415787532386691205623990.25"),
+):
+  assert gate_brain.plan_turn(question, []) == ("local", f"That's {answer}.", None), question
 assert _is_self_echo("No, workspace three.", "Switched to workspace three.", 1.0) is False
 assert _is_self_echo("Volume up", "Turned volume up.", 1.0) is False
 
@@ -1906,7 +1976,26 @@ with patch("omarchy_voice.tour.hyprland", side_effect=listed.get), patch("omarch
   tour.run()
 done = {call.args[0]: call.args[4] for call in told["ask"].call_args_list}
 assert done["tour.close"]("a") and not done["tour.close"]("b")
+listed["activeworkspace"] = {"name": "mail"}
+def leave_named(action):
+  if action == "o.workspaces.focus(1)":
+    listed["activeworkspace"] = {"id": 1}
+with patch("omarchy_voice.tour.hyprland", side_effect=listed.get), patch("omarchy_voice.tour.dispatch", side_effect=leave_named) as send, \
+     patch.multiple(tour, say=DEFAULT, show=DEFAULT, menu=DEFAULT, own_windows=MagicMock(return_value=[]), ask=DEFAULT):
+  tour.run()
+assert send.call_args_list[0].args == ("o.workspaces.focus(1)",)
 assert done["tour.move"]("a,3,3") and not done["tour.move"]("b,special:agent,special:agent")
+
+# Two fast cores with two threads each, and four slow ones.
+for cpu in range(8):
+  core = tmp / f"cpus/cpu{cpu}"
+  (core / "topology").mkdir(parents=True)
+  (core / "topology/thread_siblings_list").write_text(f"{cpu // 2 * 2}-{cpu // 2 * 2 + 1}" if cpu < 4 else str(cpu))
+  (core / "cpufreq").mkdir()
+  (core / "cpufreq/cpuinfo_max_freq").write_text("5000000" if cpu < 4 else "3600000")
+with patch("os.sched_getaffinity", return_value=set(range(8))):
+  assert speech._fast_cores(tmp / "cpus") == {0, 2}
+  assert speech._fast_cores(tmp / "no-cpus") == set(range(8))
 
 assert speech.spelled_out("Omarchy 4.7.0 is 1.2 GB.") == "Omaachee 4 point 7 point 0 is 1.2 GB."
 assert speech.spelled_out("Press Super W to close this Window.") == "Press Super double you to close this Window."
@@ -1970,11 +2059,21 @@ assert slow_p.played == 6, f"expected 6 played clauses, got {slow_p.played}"
 media_cmds = []
 def media_run(cmd):
   media_cmds.append(cmd)
-  return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+  return subprocess.CompletedProcess(cmd, 0, stdout="ok", stderr="")
 assert try_local_reflex("Pause playback", runner=media_run, spawn=lambda _: None) == "Paused playback."
-assert media_cmds[-1] == ["playerctl", "pause"]
+assert media_cmds[-1] == ["omarchy-shell", "media", "pause"]
 assert try_local_reflex("Resume music", runner=media_run, spawn=lambda _: None) == "Resumed playback."
-assert media_cmds[-1] == ["playerctl", "play"]
+assert media_cmds[-1] == ["omarchy-shell", "media", "play"]
+track = {"playing": True, "title": "Undertow", "artist": "Hollow Coast"}
+for action, shell, said in (
+  ("next", "unhandled", "I couldn't control playback right now."),
+  ("status", json.dumps(track), "Now playing Undertow by Hollow Coast."),
+  ("status", json.dumps({**track, "artist": ""}), "Now playing Undertow."),
+  ("status", json.dumps({**track, "playing": False}), "Nothing is playing right now."),
+  ("status", "", "Nothing is playing right now."),
+):
+  shell_says = lambda cmd: subprocess.CompletedProcess(cmd, 0, stdout=shell, stderr="")
+  assert execute_desktop_tool("media_control", {"action": action}, runner=shell_says) == said
 
 # The router never hands low-confidence side-effect to unrestricted coding agent
 agent_only_brain = RoutedVoiceBrain(
@@ -2097,6 +2196,13 @@ downloads = tmp / "voice-home/Downloads"
 for assignment in empty_credentials:
   command = f"env {assignment} rm -rf -- 'old builds'"
   assert display_command(command) == command
+
+# Each escaped character in a quoted word once doubled the time this took.
+command = "sed -i 's/" + r"\/dir" * 24 + "/x/' notes.txt"
+started = time.monotonic()
+assert display_command(command) == command.replace("\\", r"\\")
+assert time.monotonic() - started < 2, "a command with many escapes is shown at once"
+
 for transcript in ("yes", "confirm", " Yes please! ", "yes confirm.", "Confirm it。"):
   assert accepts_answer(transcript), transcript
 for transcript in ("", "no", "cancel", "stop", "did you say yes", "yes, but wait", "yes yes", "confirm it later"):
@@ -2989,6 +3095,9 @@ class PreviewVoice:
   def transcribe(self, pcm, sample_rate):
     return self.text
 
+  def transcribe_with_language(self, pcm, sample_rate=16000, language=""):
+    return self.text, language
+
   def synthesize(self, text, voice, speed, language=""):
     self.synthesis_calls += 1
     self.languages.append(language)
@@ -3069,11 +3178,20 @@ with patch("omarchy_voice.preview.VoiceAPIClient", return_value=PreviewVoice("He
 preview_stt_started = threading.Event()
 preview_stt_finish = threading.Event()
 busy_responses = []
+preview_stt_paths = []
 
 class CrowdedSpeechHandler(PreviewHandler):
+  def do_GET(self):
+    body = json.dumps({"models": {"turn": True}, "stt_languages": ["en_US"]}).encode()
+    self.send_response(200)
+    self.send_header("Content-Length", str(len(body)))
+    self.end_headers()
+    self.wfile.write(body)
+
   def do_POST(self):
     pcm = self.rfile.read(int(self.headers["Content-Length"]))
     if pcm == quiet:
+      preview_stt_paths.append(self.path)
       preview_stt_started.set()
       if not preview_stt_finish.wait(3):
         return
@@ -3098,7 +3216,7 @@ crowded_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), CrowdedSpeechHan
 threading.Thread(target=crowded_srv.serve_forever, daemon=True).start()
 crowded_url = f"http://127.0.0.1:{crowded_srv.server_port}/v1"
 crowded_client = VoiceAPIClient(VoiceEndpoint("voice", crowded_url, "", "active"))
-crowded_client._has_turn = True
+crowded_client.connect()
 preview_eng = VoiceEngine(
   client=crowded_client, brain=preview_brain, player=FakePlayer(),
   overlay=ShellOverlayBridge(tmp / "runtime-preview", enable_ipc=False), once=True, language="en-US",
@@ -3112,6 +3230,7 @@ try:
     assert preview_stt_started.wait(2)
     preview_eng._run_turn(loud, 1, threading.Event(), prepared=preview)
     assert busy_responses == [loud, loud]
+    assert preview_stt_paths == ["/v1/audio/transcriptions?sample_rate=16000&language=en_US"], preview_stt_paths
     speak_brain.assert_called_once()
     assert speak_brain.call_args.args[1] == "Verified."
     assert speak_brain.call_args.kwargs["language"] == "en-US"
@@ -3171,6 +3290,29 @@ kill -0 "$unrelated_pid" 2>/dev/null || fail "omarchy-voice stop killed an unrel
 kill "$unrelated_pid" 2>/dev/null || true
 wait "$unrelated_pid" 2>/dev/null || true
 pass "omarchy-voice stop never kills an unrelated recycled PID"
+
+active_voice_status() {
+  bash -c '
+    echo "$$" >"$OMARCHY_VOICE_RUNTIME_DIR/voice.pid"
+    "$ROOT/bin/omarchy-voice" status
+    exit $?
+  ' omarchy_voice
+}
+
+# On restart the new PID can appear before the worker replaces the state left by stop.
+status=$(active_voice_status)
+[[ $status == *"brain=auto, aec=false,"* ]] || fail "voice status lost the default echo cancellation flag on restart" "$status"
+
+state_file="$OMARCHY_VOICE_RUNTIME_DIR/state.json"
+: >"$state_file"
+status_json=$("$ROOT/bin/omarchy-voice" status --json)
+jq -se 'length == 1 and .[0].active == false and .[0].phase == "idle"' >/dev/null <<<"$status_json" ||
+  fail "empty state did not yield one idle status object"
+
+echo '{"phase":"starting","mode":"live","brain":"","aec":true}' >"$state_file"
+status=$(active_voice_status)
+[[ $status == *"brain=auto, aec=true,"* ]] || fail "empty brain shifted the voice status fields" "$status"
+pass "voice status handles empty state and automatic brain selection"
 
 # 4. Verify status and doctor --json with zero config files
 export HOME="$TMP_ROOT/cli-home"

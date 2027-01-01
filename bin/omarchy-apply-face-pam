@@ -31,7 +31,9 @@ readonly LID_GATE=/usr/bin/omarchy-hw-laptop-closed
 
 readonly FACE_MARK='pam_howdy\.so|/usr/local/lib/omarchy-face/|omarchy-hw-ir-emitter'
 readonly FINGERPRINT_GATE='^[[:space:]]*auth[[:space:]]+\[success=1 default=ignore\][[:space:]]+pam_exec\.so[[:space:]]'
-readonly FINGERPRINT_LINE='^[[:space:]]*auth[[:space:]].*pam_fprintd\.so'
+readonly FINGERPRINT_TTY_GATE_2='^[[:space:]]*auth[[:space:]]+\[success=2 default=ignore\][[:space:]]+pam_succeed_if\.so[[:space:]]+quiet[[:space:]]+tty[[:space:]]+in[[:space:]]+:unknown[[:space:]]*$'
+readonly FINGERPRINT_TTY_GATE_1='^[[:space:]]*auth[[:space:]]+\[success=1 default=ignore\][[:space:]]+pam_succeed_if\.so[[:space:]]+quiet[[:space:]]+tty[[:space:]]+in[[:space:]]+:unknown[[:space:]]*$'
+readonly FINGERPRINT_LINE='^[[:space:]]*auth[[:space:]]+(sufficient|required|requisite|optional)[[:space:]]+pam_fprintd\.so([[:space:]]|$)'
 readonly SYSTEM_AUTH_INCLUDE='^[[:space:]]*auth[[:space:]]+include[[:space:]]+system-auth[[:space:]]*$'
 # libpam reads the type and the include keyword in any case.
 readonly NUMERIC_JUMP='^[[:space:]]*-?[Aa][Uu][Tt][Hh][[:space:]]+\[[^]]*=[0-9]'
@@ -227,6 +229,22 @@ strip_block() {
   done <"$source"
 }
 
+is_fingerprint_lid_gate() {
+  local line=${1:-} next=${2:-}
+  [[ $line == *"$LID_GATE"* && $line =~ $FINGERPRINT_GATE && $next =~ $FINGERPRINT_LINE ]]
+}
+
+is_fingerprint_tty_gate() {
+  local line=${1:-} next=${2:-} after=${3:-}
+  if [[ $line =~ $FINGERPRINT_TTY_GATE_2 ]]; then
+    is_fingerprint_lid_gate "$next" "$after"
+  elif [[ $line =~ $FINGERPRINT_TTY_GATE_1 ]]; then
+    [[ $next =~ $FINGERPRINT_LINE ]]
+  else
+    return 1
+  fi
+}
+
 # Anything face-shaped that neither the old tools nor the block account for
 # is a hand edit or a half-written stack. Refuse rather than leave a jump
 # count pointing at the wrong line. The one lid gate that may stay is
@@ -240,7 +258,7 @@ check_leftovers() {
       refuse "line $((i + 1)) is a face line no known shape accounts for: ${lines[i]}"
     fi
     if [[ ${lines[i]} == *"$LID_GATE"* ]]; then
-      if [[ ! ${lines[i]} =~ $FINGERPRINT_GATE || ! ${lines[i + 1]:-} =~ $FINGERPRINT_LINE ]]; then
+      if ! is_fingerprint_lid_gate "${lines[i]}" "${lines[i + 1]:-}"; then
         refuse "line $((i + 1)) is a lid gate that does not guard one fingerprint line: ${lines[i]}"
       fi
     fi
@@ -250,21 +268,25 @@ check_leftovers() {
 # The block goes directly above the first system-auth include, below any
 # fingerprint or FIDO2 lines: at the very top a typed password would land on
 # the fingerprint gate. A jump above that point, other than fingerprint's own
-# gate over its one line, could count across the new lines, so it is refused.
-# So is any other include above it: libpam splices the included lines into
-# the stack, and a jump at their end would count into the block where this
-# cannot see it. A substack keeps its jumps to itself, so it may stay.
+# contiguous gates over its lines (non-TTY gate and clamshell gate), could
+# count across the new lines, so it is refused. So is any other include above
+# it: libpam splices the included lines into the stack, and a jump at their
+# end would count into the block where this cannot see it. A substack keeps
+# its jumps to itself, so it may stay.
 insert_block() {
-  local target=$1 source=$2 line inserted=0
+  local target=$1 source=$2 i line inserted=0
   local -a lines block
   mapfile -t lines <"$source"
   mapfile -t block < <(print_block "$target")
-  for line in "${lines[@]}"; do
+  for i in "${!lines[@]}"; do
+    line=${lines[i]}
     if (( ! inserted )); then
       if [[ $line =~ $SYSTEM_AUTH_INCLUDE ]]; then
         printf '%s\n' "${block[@]}"
         inserted=1
-      elif [[ $line =~ $NUMERIC_JUMP && $line != *"$LID_GATE"* ]]; then
+      elif [[ $line =~ $NUMERIC_JUMP ]] &&
+        ! is_fingerprint_lid_gate "$line" "${lines[i + 1]:-}" &&
+        ! is_fingerprint_tty_gate "$line" "${lines[i + 1]:-}" "${lines[i + 2]:-}"; then
         refuse "a jump above the system-auth include would count across the face lines: $line"
       elif [[ $line =~ $AUTH_INCLUDE ]]; then
         refuse "an include above the system-auth include could jump across the face lines: $line"
