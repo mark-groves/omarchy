@@ -23,6 +23,10 @@ Item {
 
   property bool lockRequested: false
   property bool pendingSessionLock: false
+  property bool peoplePresent: false
+  property bool loginScreenHandingOff: false
+  property bool loginScreenRevealArmed: false
+  property string loginScreenBackground: ""
   property bool authenticatingPassword: false
   property bool fingerprintAuthenticating: false
   property bool faceAuthenticating: false
@@ -351,6 +355,11 @@ Item {
     }
 
     resetAuthenticationState()
+    peopleFile.reload()
+    loginColorsFile.reload()
+    loginScreenHandingOff = peoplePresent
+    loginScreenRevealArmed = false
+    loginScreenRevealGuard.stop()
     lockRequested = true
     armBlankTimer()
     logEvent("lock-requested")
@@ -374,6 +383,8 @@ Item {
     lockRequested = false
     pendingSessionLock = false
     sessionLockStabilizeTimer.stop()
+    loginScreenRevealGuard.stop()
+    loginScreenRevealArmed = false
     resetAuthenticationState()
     idleBlankTimer.stop()
     sessionLock.locked = false
@@ -386,6 +397,20 @@ Item {
     logEvent("unlocked")
     runWake()
     publishLockState()
+  }
+
+  function revealInSessionLock() {
+    if (!loginScreenHandingOff) return
+    loginScreenHandingOff = false
+    loginScreenRevealArmed = false
+    loginScreenRevealGuard.stop()
+    // Close the helper's stdin so omarchy-login-screen exits cleanly on this
+    // active VT (restoring audio and stopping an idle greeter if still waiting),
+    // and onExited reclaims fingerprint and idle-blank management once it stops.
+    if (loginScreen.running) loginScreen.stdinEnabled = false
+    startFingerprint()
+    startFace()
+    armBlankTimer()
   }
 
   function armBlankTimer(delayMs) {
@@ -996,6 +1021,52 @@ Item {
     }
   }
 
+  // Track multi-user mode and the login screen's background color synchronously
+  // so the lock surface matches the greeter during handoff instead of flashing
+  // LockView. Watch /etc/omarchy as well because FileView cannot observe a file
+  // that did not exist at startup.
+  FileView {
+    id: peopleDirWatcher
+    path: "/etc/omarchy"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: peopleFile.reload()
+  }
+
+  FileView {
+    id: peopleFile
+    path: "/etc/omarchy/people"
+    watchChanges: true
+    printErrors: false
+    blockLoading: true
+    blockAllReads: true
+    onLoaded: root.peoplePresent = true
+    onLoadFailed: root.peoplePresent = false
+    onFileChanged: reload()
+  }
+
+  FileView {
+    id: loginColorsFile
+    path: "/var/lib/omarchy/login/colors"
+    watchChanges: true
+    printErrors: false
+    blockLoading: true
+    blockAllReads: true
+    function parseBackground() {
+      const match = /^background=(#[0-9a-fA-F]{6})$/m.exec(text())
+      root.loginScreenBackground = match ? match[1] : ""
+    }
+    onLoaded: parseBackground()
+    onLoadFailed: root.loginScreenBackground = ""
+    onFileChanged: reload()
+  }
+
+  Timer {
+    id: loginScreenRevealGuard
+    interval: 1500
+    onTriggered: root.loginScreenRevealArmed = true
+  }
+
   // With several people on the computer the login screen covers a locked
   // desktop, for anyone's password. It ends well only once ours was given there,
   // which root says; closing its stdin tells it we unlocked here instead. While
@@ -1007,6 +1078,9 @@ Item {
       if (exitCode === 0 && exitStatus === 0) {
         root.finishUnlock()
       } else if (root.lockRequested) {
+        root.loginScreenHandingOff = false
+        root.loginScreenRevealArmed = false
+        loginScreenRevealGuard.stop()
         root.startFingerprint()
         root.startFace()
         root.armBlankTimer()
@@ -1024,6 +1098,7 @@ Item {
       if (secure) {
         root.pendingSessionLock = false
         sessionLockStabilizeTimer.stop()
+        if (root.loginScreenHandingOff) loginScreenRevealGuard.restart()
         loginScreen.stdinEnabled = true
         loginScreen.running = true
       }
@@ -1036,6 +1111,12 @@ Item {
       if (locked) {
         root.pendingSessionLock = false
         sessionLockStabilizeTimer.stop()
+      }
+
+      if (!locked) {
+        root.loginScreenHandingOff = false
+        root.loginScreenRevealArmed = false
+        loginScreenRevealGuard.stop()
       }
 
       if (!locked && root.lockRequested) {
@@ -1051,11 +1132,14 @@ Item {
 
     WlSessionLockSurface {
       id: lockSurface
-      color: Commons.Color.background
+      color: root.loginScreenHandingOff && root.loginScreenBackground
+        ? root.loginScreenBackground
+        : Commons.Color.background
 
       LockView {
         id: lockView
         anchors.fill: parent
+        visible: !root.loginScreenHandingOff
         readonly property var wallpaperRequest: root.lockWallpaperRequest(lockSurface.screen, width, height)
         backgroundPath: root.backgroundPath
         videoPosterPath: root.videoPosterPath
@@ -1083,8 +1167,8 @@ Item {
         authenticatingPassword: root.authenticatingPassword
         failureMessage: root.failureMessage
         failedAttempts: root.failedAttempts
-        inputEnabled: root.lockRequested && !root.faceUnlocking
-        loadBackground: root.locked
+        inputEnabled: root.lockRequested && !root.faceUnlocking && !root.loginScreenHandingOff
+        loadBackground: root.locked && !root.loginScreenHandingOff
         displaysBlank: root.displaysBlank
         now: root.now
         config: root.lockConfig
@@ -1100,6 +1184,45 @@ Item {
         onWakeRequested: root.wakeForInput()
       }
 
+      // If someone manually switches back to this console while the login
+      // screen is running elsewhere, input after the initial handoff reveals
+      // the in-session lock screen so they can unlock here.
+      Item {
+        id: handoffGuard
+        anchors.fill: parent
+        visible: root.loginScreenHandingOff
+        focus: visible
+        onVisibleChanged: {
+          handoffPointer.lastPos = Qt.point(NaN, NaN)
+          if (visible) Qt.callLater(function() { if (handoffGuard.visible) handoffGuard.forceActiveFocus() })
+        }
+        onActiveFocusChanged: {
+          if (!activeFocus && visible) Qt.callLater(function() { if (handoffGuard.visible) handoffGuard.forceActiveFocus() })
+        }
+
+        Keys.onPressed: function(event) {
+          if (!root.loginScreenRevealArmed) return
+          event.accepted = true
+          const hasModifier = !!(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+          const typed = !hasModifier && event.text ? event.text.replace(/[\x00-\x1f\x7f-\x9f]/g, "") : ""
+          root.revealInSessionLock()
+          if (typed !== "") root.enteredPassword += typed
+        }
+
+        MouseArea {
+          id: handoffPointer
+          anchors.fill: parent
+          hoverEnabled: true
+          property point lastPos: Qt.point(NaN, NaN)
+          onPositionChanged: function(mouse) {
+            if (root.loginScreenRevealArmed && !isNaN(lastPos.x) && (mouse.x !== lastPos.x || mouse.y !== lastPos.y)) {
+              root.revealInSessionLock()
+            }
+            lastPos = Qt.point(mouse.x, mouse.y)
+          }
+          onClicked: if (root.loginScreenRevealArmed) root.revealInSessionLock()
+        }
+      }
     }
   }
 
